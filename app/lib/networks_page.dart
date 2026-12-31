@@ -26,7 +26,7 @@ int chatsWithout(Iterable<Room> rooms, String network, List<Account> accounts) {
 
 class NetworksPage extends StatefulWidget {
   const NetworksPage(
-      {super.key, required this.api, required this.onLogout, required this.chatsLeft, required this.changes, this.imports, this.health, this.active = true});
+      {super.key, required this.api, required this.onLogout, required this.chatsLeft, required this.changes, this.imports, this.health, this.active = true, this.menu});
   final Api api;
   final VoidCallback onLogout;
 
@@ -42,6 +42,9 @@ class NetworksPage extends StatefulWidget {
 
   /// Ist die Seite gerade zu sehen? Sonst reicht seltenes Nachsehen, Ausfälle melden die Bridges selbst.
   final bool active;
+
+  /// Steht oben rechts, wenn es unten keine Leiste gibt.
+  final Widget? menu;
   @override
   State<NetworksPage> createState() => _NetworksPageState();
 }
@@ -359,7 +362,7 @@ class _NetworksPageState extends State<NetworksPage> with WidgetsBindingObserver
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(tr('Networks'))),
+        appBar: AppBar(title: Text(tr('Networks')), actions: [?widget.menu]),
         body: RefreshIndicator(
           onRefresh: _refresh,
           child: Align(

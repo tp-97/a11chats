@@ -260,6 +260,49 @@ void main() {
       await close(t);
     });
 
+    testWidgets('Das Hauptnetzwerk bestimmt Name und Reihenfolge, aber nicht, wohin geschrieben wird', (t) async {
+      await open(t);
+      final [whatsapp, signal, ...] = direct;
+      await t.runAsync(() => account.store.mergePeople([whatsapp.id, signal.id]));
+      t.view.physicalSize = const Size(420, 2400);
+      await t.pumpWidget(MaterialApp(
+          home: InfoPage(
+              rooms: [signal, whatsapp], account: account, theme: ThemeSettings(prefs), onCall: ({required video}) {})));
+      await settle(t);
+      expect(find.text('+49 170 0000000'), findsOneWidget);
+      expect(find.textContaining('Signal, WhatsApp, '), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Automatic'), findsOneWidget);
+
+      Future<void> pick(String name) async {
+        await t.tap(find.text('Main network'));
+        await settle(t);
+        await t.tap(find.descendant(of: find.byType(SimpleDialog), matching: find.text(name)));
+        await save(t);
+      }
+
+      await pick('WhatsApp');
+      expect(account.store.main, {whatsapp.id});
+      expect(find.text('Mia Keller'), findsOneWidget);
+      expect(find.text('+49 170 0000000'), findsNothing);
+      expect(find.textContaining('WhatsApp, Signal, '), findsOneWidget);
+
+      await t.pumpWidget(MaterialApp(
+          home: ChatPage(rooms: [signal, whatsapp], account: account, theme: ThemeSettings(prefs))));
+      await settle(t);
+      expect(find.descendant(of: find.byType(AppBar), matching: find.text('Mia Keller')), findsOneWidget);
+      expect(find.text('WhatsApp, Signal'), findsOneWidget);
+      expect(t.widget<Composer>(find.byType(Composer)).room, signal);
+
+      await t.pumpWidget(MaterialApp(
+          home: InfoPage(
+              rooms: [signal, whatsapp], account: account, theme: ThemeSettings(prefs), onCall: ({required video}) {})));
+      await settle(t);
+      await pick('Automatic');
+      expect(account.store.main, isEmpty);
+      expect(find.text('+49 170 0000000'), findsOneWidget);
+      await close(t);
+    });
+
     testWidgets('Ein abgelehnter Vorschlag bleibt weg, auch das lässt sich zurücknehmen', (t) async {
       await open(t);
       await t.tap(find.text('Not the same person'));

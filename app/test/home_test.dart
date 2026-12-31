@@ -81,6 +81,65 @@ void main() {
     });
   }
 
+  testWidgets('Statt der Leiste unten gibt es auf Wunsch ein Menü oben rechts', (t) async {
+    SharedPreferences.setMockInitialValues({'permissionsSeen': true});
+    final prefs = await SharedPreferences.getInstance();
+    t.view
+      ..physicalSize = const Size(400, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final client = _Client(_Database())
+      ..userID = UserId('@me:example.org')
+      ..homeserver = Uri.parse('https://example.org')
+      ..accessToken = 'token';
+    final account = AccountService(client, prefs);
+    final theme = ThemeSettings(prefs);
+    await t.pumpWidget(MaterialApp(home: Home(account: account, theme: theme)));
+    await t.pump();
+    int tab() => t.widget<IndexedStack>(find.byType(IndexedStack).first).index!;
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byIcon(Icons.menu), findsNothing);
+
+    await t.tap(find.byIcon(Icons.tune_outlined).last);
+    await t.pump();
+    await t.tap(find.text('Appearance'));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('Menu at the top right'), 200, scrollable: find.byType(Scrollable).last);
+    await t.ensureVisible(find.text('Menu at the top right'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Menu at the top right'));
+    await t.pumpAndSettle();
+    expect(prefs.getBool('menu'), true);
+    await t.binding.handlePopRoute();
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(tab(), 2, reason: 'das Umstellen wechselt nicht die Seite');
+
+    for (final (i, label) in [(0, 'Chats'), (1, 'Networks'), (2, 'Settings')]) {
+      await t.tap(find.byIcon(Icons.menu));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.descendant(of: find.byType(PopupMenuItem<int>), matching: find.text(label)));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(tab(), i);
+    }
+    await t.binding.handlePopRoute();
+    await t.pump();
+    expect(tab(), 0);
+
+    // Breit steht die Navigation weiter an der Seite.
+    t.view.physicalSize = const Size(1200, 800);
+    await t.pump();
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byIcon(Icons.menu), findsNothing);
+
+    await t.pumpWidget(const SizedBox());
+    account.imports.dispose();
+    await t.pump(const Duration(minutes: 1));
+  });
+
   testWidgets('In der Darstellung lässt sich das Theme wechseln und bleibt gespeichert', (t) async {
     SharedPreferences.setMockInitialValues({'permissionsSeen': true});
     final prefs = await SharedPreferences.getInstance();

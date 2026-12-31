@@ -1030,7 +1030,9 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   /// Zusammengefasste Chats heißen alle wie die Person.
-  String? _titleOf(Room r) => r.isGroup ? null : widget.rooms.first.title;
+  String? _titleOf(Room r) => r.isGroup ? null : _title;
+
+  String get _title => widget.account.store.mainOf(widget.rooms.first).title;
 
   void _unshade() => setState(() => _shaded = false);
 
@@ -1265,7 +1267,7 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _search() async {
     final e = await Navigator.of(context)
-        .push<Event>(MaterialPageRoute(builder: (_) => SearchPage(history: widget.account.history, rooms: widget.rooms)));
+        .push<Event>(MaterialPageRoute(builder: (_) => SearchPage(history: widget.account.history, rooms: widget.rooms, title: _title)));
     if (e != null && mounted) await _try(() => _goTo(e));
   }
 
@@ -1295,7 +1297,9 @@ class _ChatPageState extends State<ChatPage> {
     final s = t.colorScheme;
     final store = widget.account.store;
     final typing = widget.rooms.any((r) => r.othersTyping);
-    final names = {for (final r in widget.rooms) ?r.networkName}.join(', ');
+    // Ohne Hauptnetzwerk zeigt das Bild, worüber gerade geschrieben wird.
+    final face = store.mainOf(_room);
+    final names = {for (final r in store.mainFirst(widget.rooms)) ?r.networkName}.join(', ');
     final members = _room.isGroup ? tr('{0} members', [_room.summary.mJoinedMemberCount ?? 0]) : '';
     final sub = typing ? tr('typing …') : [names, members].where((x) => x.isNotEmpty).join(', ');
     final canCall = _room.isDirectChat && _room.network != null;
@@ -1308,11 +1312,11 @@ class _ChatPageState extends State<ChatPage> {
               ? const PreferredSize(preferredSize: Size.fromHeight(3), child: LinearProgressIndicator(minHeight: 3))
               : null,
           title: InkWell(onTap: _info, child: Row(children: [
-            A11Avatar(client: _room.client, name: _room.title, uri: _room.avatar, size: 40),
+            A11Avatar(client: face.client, name: face.title, uri: face.avatar, size: 40),
             const SizedBox(width: 12),
             Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(widget.rooms.first.title,
+              Text(_title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: t.textTheme.titleMediumEmphasized ?? t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
@@ -1343,22 +1347,23 @@ class _ChatPageState extends State<ChatPage> {
                 tooltip: tr('More'),
                 onSelected: (f) => f(),
                 itemBuilder: (_) => [
-                      PopupMenuItem(
-                          value: _info, child: Text(_room.isGroup ? tr('Group info') : tr('Contact info'))),
-                      PopupMenuItem(value: _search, child: Text(tr('Search'))),
-                      PopupMenuItem(value: _toDate, child: Text(tr('Go to date'))),
-                      PopupMenuItem(
-                          value: () => _ask((ai) async {
+                      menuEntry(Icons.info_outline, _room.isGroup ? tr('Group info') : tr('Contact info'), _info),
+                      menuEntry(Icons.search, tr('Search'), _search),
+                      menuEntry(Icons.calendar_today_outlined, tr('Go to date'), _toDate),
+                      menuEntry(
+                          Icons.summarize_outlined,
+                          tr('Summarize'),
+                          () => _ask((ai) async {
                                 final text = await ai.summarize(_material(150));
                                 if (context.mounted) await showText(context, tr('Summary'), text);
-                              }),
-                          child: Text(tr('Summarize'))),
-                      PopupMenuItem(
-                          value: () => _ask((ai) async {
+                              })),
+                      menuEntry(
+                          Icons.auto_awesome_outlined,
+                          tr('Suggest a reply'),
+                          () => _ask((ai) async {
                                 final text = await ai.reply(_material(30));
                                 if (mounted) _input.text = text.trim();
-                              }),
-                          child: Text(tr('Suggest a reply'))),
+                              })),
                     ]),
           ]);
     final chain = _chain, shaded = _shaded && chain != null;
@@ -1548,7 +1553,7 @@ class _ChatPageState extends State<ChatPage> {
                 : const EdgeInsets.fromLTRB(12, 4, 12, 0),
             child: Row(spacing: 6, children: [
               chip(tr('All'), null, _only == null, () => _filter(null)),
-              for (final r in widget.rooms)
+              for (final r in widget.account.store.mainFirst(widget.rooms))
                 chip(r.networkName ?? r.title, switch (r.network) { final n? => NetworkLogo(n, size: 14), null => null },
                     _only == r.id, () => _filter(r)),
             ])));

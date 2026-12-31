@@ -91,14 +91,13 @@ class _PlannedPageState extends State<PlannedPage> {
                 tooltip: tr('More'),
                 onSelected: (f) => f(),
                 itemBuilder: (_) => [
-                      PopupMenuItem(value: () => _do(() => client.sendPlannedNow(p)), child: Text(tr('Send now'))),
+                      menuEntry(Icons.send_outlined, tr('Send now'), () => _do(() => client.sendPlannedNow(p))),
                       // Was sich hier nicht lesen lässt, lässt sich auch nicht neu verschicken.
                       if (p.room != null && p.event != null) ...[
-                        PopupMenuItem(
-                            value: () => _edit(p), child: Text(p.isFile ? tr('Change caption') : tr('Change text'))),
-                        PopupMenuItem(value: () => _move(p), child: Text(tr('Change time'))),
+                        menuEntry(Icons.edit_outlined, p.isFile ? tr('Change caption') : tr('Change text'), () => _edit(p)),
+                        menuEntry(Icons.schedule, tr('Change time'), () => _move(p)),
                       ],
-                      PopupMenuItem(value: () => _do(() => client.cancelPlanned(p)), child: Text(tr('Delete'))),
+                      menuEntry(Icons.delete_outline, tr('Delete'), () => _do(() => client.cancelPlanned(p))),
                     ])),
     ]);
   }

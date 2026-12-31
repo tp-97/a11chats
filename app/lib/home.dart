@@ -97,14 +97,25 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void _show(int tab) => mounted && tab != _tab ? setState(() => _tab = tab) : null;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: widget.theme, builder: (c, _) => _page(c));
+
+  Widget _page(BuildContext context) {
     final items = [
       (Icons.forum_outlined, Icons.forum, tr('Chats')),
       (Icons.hub_outlined, Icons.hub, tr('Networks')),
       (Icons.tune_outlined, Icons.tune, tr('Settings')),
     ];
-    final pages = Entrance(page: _tab, child: IndexedStack(index: _tab, children: [
-      ChatsPage(account: widget.account, theme: widget.theme, onOpenNetworks: () => _show(1), active: _tab == 0),
+    final menu = PopupMenuButton<int>(
+        tooltip: tr('Menu'),
+        icon: const Icon(Icons.menu),
+        position: PopupMenuPosition.under,
+        onSelected: _show,
+        itemBuilder: (context) => [
+              for (final (i, (icon, active, label)) in items.indexed)
+                PopupMenuItem(value: i, child: _entry(context, i == _tab ? active : icon, label, i == _tab)),
+            ]);
+    Widget pages([Widget? menu]) => Entrance(page: _tab, child: IndexedStack(index: _tab, children: [
+      ChatsPage(account: widget.account, theme: widget.theme, onOpenNetworks: () => _show(1), active: _tab == 0, menu: menu),
       NetworksPage(
           api: _api,
           onLogout: widget.account.logout,
@@ -112,8 +123,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           changes: widget.account.client.onSync.stream,
           imports: widget.account.imports,
           health: widget.account.health,
-          active: _tab == 1),
-      SettingsPage(account: widget.account, theme: widget.theme),
+          active: _tab == 1,
+          menu: menu),
+      SettingsPage(account: widget.account, theme: widget.theme, menu: menu),
     ]));
     final parts = DesignParts.of(context);
     final layout = LayoutBuilder(builder: (context, box) {
@@ -134,9 +146,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             rail,
             const VerticalDivider(width: 1),
           ],
-          Expanded(child: pages),
+          Expanded(child: pages()),
         ]));
       }
+      if (widget.theme.menu) return Scaffold(body: pages(menu));
       final bar = NavigationBar(
           selectedIndex: _tab,
           onDestinationSelected: _show,
@@ -147,7 +160,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       return Scaffold(
           // Schwebt die Leiste, laufen die Listen dahinter weiter und bekommen ihre Höhe als Rand.
           extendBody: parts.floating,
-          body: pages,
+          body: pages(),
           bottomNavigationBar: parts.floating
               ? SafeArea(
                   minimum: const EdgeInsets.only(bottom: 14),
@@ -169,5 +182,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     });
     // Zurück führt erst zu den Chats und verlässt die App nur von dort.
     return PopScope(canPop: _tab == 0, onPopInvokedWithResult: (popped, _) => popped ? null : _show(0), child: layout);
+  }
+
+  Widget _entry(BuildContext context, IconData icon, String label, bool selected) {
+    final s = Theme.of(context).colorScheme;
+    return Semantics(
+        selected: selected,
+        child: Row(spacing: 12, children: [
+          Icon(icon, color: selected ? s.primary : s.onSurfaceVariant),
+          Flexible(child: Text(label, style: selected ? TextStyle(color: s.primary) : null)),
+        ]));
   }
 }

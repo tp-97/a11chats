@@ -52,6 +52,7 @@ class _BookmarksPageState extends State<BookmarksPage> {
                       future: _event(list[i]),
                       builder: (context, d) {
                         final e = d.data;
+                        final main = e == null ? null : widget.account.store.mainOf(e.room);
                         final wait = d.connectionState != ConnectionState.done;
                         // Nur wenn der Server sie nicht mehr kennt, ist sie wirklich weg.
                         final failed = !wait && d.hasError;
@@ -60,8 +61,8 @@ class _BookmarksPageState extends State<BookmarksPage> {
                                 ? const SizedBox(width: 42)
                                 : A11Avatar(
                                     client: widget.account.client,
-                                    name: e.room.title,
-                                    uri: e.room.avatar,
+                                    name: main!.title,
+                                    uri: main.avatar,
                                     network: e.room.network,
                                     size: 42),
                             title: Text(

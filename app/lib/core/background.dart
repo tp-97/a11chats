@@ -225,7 +225,7 @@ class Background {
   }
 
   Future<({String name, Uint8List? picture})> _sender(Room r, Event e) async {
-    final s = await senderOf(e, account.store.personOf);
+    final s = await senderOf(e, account.store.personOf, account.store.mainOf);
     if (r.isGroup && r.name.isEmpty) {
       await r.loadHeroUsers().timeout(senderWait).then<void>((_) {}, onError: (Object _) {});
     }
@@ -243,7 +243,7 @@ class Background {
     // Inzwischen abgemeldet oder woanders gelesen.
     if (_closed || unread && r.notificationCount == 0) return;
     _shown.add(r.id);
-    final title = r.partner == null || e.senderId == r.client.userID ? r.title : s.name;
+    final title = r.partner == null || e.senderId == r.client.userID ? account.store.mainOf(r).title : s.name;
     if (Call.of(e) case final call?) {
       return Device.instance.notifyCall(
           room: r.id,

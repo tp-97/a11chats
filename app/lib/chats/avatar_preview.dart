@@ -41,7 +41,7 @@ Future<void> showPreview(BuildContext context,
           name: name,
           avatar: avatar,
           network: network,
-          rooms: rooms,
+          rooms: account.store.mainFirst(rooms),
           contact: known,
           notify: room == null ? null : notifyOf(account, room)));
   if (pick == null || !context.mounted) return;

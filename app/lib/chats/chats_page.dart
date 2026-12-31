@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:matrix/matrix.dart' hide Contact, Device;
@@ -90,13 +91,16 @@ List<List<Room>> groupPeople(List<Room> shown, Iterable<Room> all, List<String> 
 
 class ChatsPage extends StatefulWidget {
   const ChatsPage(
-      {super.key, required this.account, required this.theme, required this.onOpenNetworks, this.active = true});
+      {super.key, required this.account, required this.theme, required this.onOpenNetworks, this.active = true, this.menu});
   final AccountService account;
   final ThemeSettings theme;
   final VoidCallback onOpenNetworks;
 
   /// Liegt gerade kein anderer Tab darüber? Nur dann gelten die Tastenkürzel.
   final bool active;
+
+  /// Steht neben der Suche, wenn es unten keine Leiste gibt.
+  final Widget? menu;
   @override
   State<ChatsPage> createState() => _ChatsPageState();
 }
@@ -338,12 +342,12 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
 
   /// Ein Tipp aufs Profilbild zeigt es größer, mit dem Wichtigsten zum Chat.
   Future<void> _preview(List<Room> person) {
-    final r = person.first;
+    final r = person.first, main = widget.account.store.mainOf(r);
     return showPreview(context,
         account: widget.account,
         theme: widget.theme,
-        name: r.title,
-        avatar: r.avatar,
+        name: main.title,
+        avatar: main.avatar,
         network: r.network,
         rooms: person,
         contact: r.isDirectChat ? widget.account.contacts.forRoom(r) : Future.value(),
@@ -503,8 +507,9 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
     final field = BorderRadius.circular(parts.stream ? 6 : 26);
     return Scaffold(
       floatingActionButton: Padding(
-          // Über der schwebenden Navigation.
-          padding: EdgeInsets.only(bottom: parts.floating ? MediaQuery.paddingOf(context).bottom : 0),
+          // Über der schwebenden Navigation. Den Rand des Geräts hält der Knopf schon selbst ein.
+          padding: EdgeInsets.only(
+              bottom: math.max(0, MediaQuery.paddingOf(context).bottom - MediaQuery.viewPaddingOf(context).bottom)),
           child: FloatingActionButton(
               heroTag: null, tooltip: tr('New chat'), onPressed: _newChat, child: const Icon(Icons.add_comment_outlined))),
       // Der Startfokus liegt auf der Seite. Sonst bekäme ihn das Suchfeld, und im Browser
@@ -512,8 +517,8 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
       body: Focus(autofocus: true, child: SafeArea(bottom: false, child: Column(children: [
         Swap(
             child: _marked.isNotEmpty ? _markBar() : Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                child: _hovering(TextField(
+                padding: EdgeInsets.fromLTRB(16, 10, widget.menu == null ? 16 : 0, 8),
+                child: Row(spacing: 4, children: [Expanded(child: _hovering(TextField(
                     controller: _search,
                     focusNode: _searchFocus,
                     onChanged: (_) => setState(() {}),
@@ -532,7 +537,7 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
                                     icon: const Icon(Icons.close),
                                     onPressed: () => setState(_search.clear))),
                         fillColor: parts.raised ?? t.colorScheme.surfaceContainerHigh,
-                        border: OutlineInputBorder(borderRadius: field, borderSide: BorderSide.none)))))),
+                        border: OutlineInputBorder(borderRadius: field, borderSide: BorderSide.none))))), ?widget.menu]))),
         const UpdateLine(),
         ReloadLine(sending: () => widget.account.outbox.busy),
         _ImportLine(widget.account.imports, onTap: widget.onOpenNetworks),
@@ -558,6 +563,7 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
                     ? FadeTransition(opacity: fade, child: SearchView(
                         scope: _on.join(' '),
                         history: widget.account.history,
+                        mainOf: widget.account.store.mainOf,
                         query: query,
                         kind: _kind,
                         range: _range,
@@ -597,7 +603,7 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
   Key _tileKey(Room r) => ValueKey('${r.id}${r.archived}');
 
   Widget _tile(List<Room> person, bool wide, bool top, bool bottom) {
-    final r = person.first;
+    final r = person.first, main = widget.account.store.mainOf(r);
     final t = Theme.of(context);
     final s = t.colorScheme;
     final last = r.lastEvent;
@@ -659,12 +665,12 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
             : TappableAvatar(
                 // Während einer Auswahl zählt der Tipp für die ganze Zeile.
                 onTap: choosing ? null : () => _preview(person),
-                label: tr('Preview of {0}', [r.title]),
+                label: tr('Preview of {0}', [main.title]),
                 child: A11Avatar(
-                    client: _client, name: r.title, uri: r.avatar, network: r.network, size: face)),
+                    client: _client, name: main.title, uri: main.avatar, network: main.network, size: face)),
         title: Row(spacing: 6, children: [
           Flexible(
-              child: Text(r.title,
+              child: Text(main.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontWeight: unread ? FontWeight.w700 : FontWeight.w500))),

@@ -16,8 +16,10 @@ const senderWait = Duration(seconds: 2);
 ///
 /// Mitglieder eines Chats lädt das SDK erst nach und nach. Fehlt der Absender noch, bildet es
 /// aus der internen Kennung einen Namen wie „Whatsapp Lid-123“. Deshalb wird er hier geholt.
-/// Bei zusammengefassten Chats helfen die anderen Netzwerke derselben Person aus.
-Future<({String name, Uri? avatar})> senderOf(Event e, List<String> Function(String id) personOf) async {
+/// Bei zusammengefassten Chats gilt mit [mainOf] zuerst das Hauptnetzwerk, sonst helfen die
+/// anderen Netzwerke derselben Person aus.
+Future<({String name, Uri? avatar})> senderOf(Event e, List<String> Function(String id) personOf,
+    [Room Function(Room)? mainOf]) async {
   final r = e.room, id = e.senderId;
   final user = await _load(r, id);
   final partner = r.partner;
@@ -26,8 +28,13 @@ Future<({String name, Uri? avatar})> senderOf(Event e, List<String> Function(Str
   }
   // Im Direktchat gilt zuerst, was auch in der Chatliste steht.
   final own = partner == id ? user : await _load(r, UserId(partner));
-  final names = [r.name, own?.displayName, user?.displayName];
-  var avatar = r.avatar ?? own?.avatarUrl ?? user?.avatarUrl;
+  final main = mainOf?.call(r) ?? r, other = main.id == r.id ? null : main.partner;
+  final chosen = other == null ? null : await _load(main, UserId(other));
+  final names = [
+    if (other != null) ...[main.name, chosen?.displayName],
+    r.name, own?.displayName, user?.displayName, //
+  ];
+  var avatar = (other == null ? null : main.avatar ?? chosen?.avatarUrl) ?? r.avatar ?? own?.avatarUrl ?? user?.avatarUrl;
   if (bestName(names.nonNulls) == null || avatar == null) {
     final others = [
       for (final x in personOf(r.id))

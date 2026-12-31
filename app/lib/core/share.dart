@@ -59,14 +59,18 @@ List<Room> topChats(Iterable<Room> all, Usage usage, List<String> Function(Strin
 }
 
 /// Namen für das Teilen-Menü. Bei gleichen Namen steht das Netzwerk dabei, wenn nötig mit dem Konto.
-List<String> shareNames(List<Room> rooms) => [
-      for (final r in rooms)
-        switch (r.network) {
-          final n? when rooms.where((x) => x.title == r.title).length > 1 =>
-            '${r.title} (${[n.name, ?r.accountName].join(', ')})',
-          _ => r.title,
-        },
-    ];
+/// Mit [mainOf] heißen zusammengefasste Chats wie im Hauptnetzwerk.
+List<String> shareNames(List<Room> rooms, [Room Function(Room)? mainOf]) {
+  final titles = [for (final r in rooms) (mainOf?.call(r) ?? r).title];
+  return [
+    for (final (i, r) in rooms.indexed)
+      switch (r.network) {
+        final n? when titles.where((t) => t == titles[i]).length > 1 =>
+          '${titles[i]} (${[n.name, ?r.accountName].join(', ')})',
+        _ => titles[i],
+      },
+  ];
+}
 
 /// Hält die Chats im Teilen-Menü von Android aktuell.
 class ShareTargets {
@@ -117,9 +121,9 @@ class ShareTargets {
       _due = false;
       if (_usage.isNew) await _countSaved();
       final rooms = topChats(_client.rooms, _usage, _store.personOf);
-      final names = shareNames(rooms);
-      final pictures = [for (final r in rooms) switch (r.avatar) { final a? => await loadAvatar(_client, a), null => null }];
-      final state = jsonEncode([for (final (i, r) in rooms.indexed) [r.id, names[i], pictures[i] == null ? null : '${r.avatar}']]);
+      final names = shareNames(rooms, _store.mainOf), avatars = [for (final r in rooms) _store.mainOf(r).avatar];
+      final pictures = [for (final a in avatars) switch (a) { final a? => await loadAvatar(_client, a), null => null }];
+      final state = jsonEncode([for (final (i, r) in rooms.indexed) [r.id, names[i], pictures[i] == null ? null : '${avatars[i]}']]);
       if (_closed) return;
       if (state != _sent) {
         final ok = await Device.instance.setShareTargets([

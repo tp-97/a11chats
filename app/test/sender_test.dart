@@ -93,6 +93,19 @@ void main() {
     expect((s.name, '${s.avatar}'), ('Anna W', 'mxc://example.org/whatsapp'), reason: 'eigene Angaben gehen vor');
   });
 
+  test('Mit Hauptnetzwerk heißt die Person überall wie dort', () async {
+    final a = room('a', partner: lid), b = room('b', partner: signal);
+    List<String> both(String _) => [a.id, b.id];
+    member(a, lid, 'Anna W', 'whatsapp');
+    member(b, signal, 'Anna', 'signal');
+    final s = await senderOf(text(a, lid, 'Hallo'), both, (_) => b);
+    expect((s.name, '${s.avatar}'), ('Anna', 'mxc://example.org/signal'));
+    // Fehlt dort etwas, gilt weiter, was der Chat selbst weiß.
+    member(b, signal, '+49 151 23456789');
+    final t = await senderOf(text(a, lid, 'Hallo'), both, (_) => b);
+    expect((t.name, '${t.avatar}'), ('Anna W', 'mxc://example.org/whatsapp'));
+  });
+
   test('Eine interne Kennung ist nie ein Name', () async {
     expect((await senderOf(text(room('a', partner: lid), lid, 'x'), alone)).name, 'Unknown contact');
     expect((await senderOf(text(room('b', partner: insta), insta, 'x'), alone)).name, 'Unknown contact');

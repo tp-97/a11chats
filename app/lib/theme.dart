@@ -55,7 +55,7 @@ class ThemeSettings extends ChangeNotifier {
     _load({
       for (final k in const ['design', 'look', 'accent', 'shape', 'bubble', 'background', 'language']) k: _prefs.getString(k),
       for (final k in const ['textScale']) k: _prefs.getDouble(k),
-      for (final k in const ['pattern', 'dense']) k: _prefs.getBool(k),
+      for (final k in const ['pattern', 'dense', 'menu']) k: _prefs.getBool(k),
     });
     _client?.onSync.stream.listen((s) {
       if (s.accountData?.any((e) => e.type == _type) ?? false) _pull();
@@ -76,6 +76,9 @@ class ThemeSettings extends ChangeNotifier {
   double textScale = 1;
   bool pattern = true, dense = false;
 
+  /// Auf schmalen Bildschirmen ein Menü oben rechts statt der Leiste unten.
+  bool menu = false;
+
   Map<String, Object?> get _values => {
         'design': design,
         'look': look.name,
@@ -86,6 +89,7 @@ class ThemeSettings extends ChangeNotifier {
         'textScale': textScale,
         'pattern': pattern,
         'dense': dense,
+        'menu': menu,
         'language': language,
       };
 
@@ -116,6 +120,7 @@ class ThemeSettings extends ChangeNotifier {
     if (v['textScale'] case final num s) textScale = s.toDouble().clamp(0.8, 1.6);
     if (v['pattern'] case final bool b) pattern = b;
     if (v['dense'] case final bool b) dense = b;
+    if (v['menu'] case final bool b) menu = b;
   }
 
   void _pull() {
@@ -138,7 +143,7 @@ class ThemeSettings extends ChangeNotifier {
     }
   }
 
-  void update({String? design, Look? look, String? accent, BubbleShape? shape, String? bubble, String? background, double? textScale, bool? pattern, bool? dense, String? language}) {
+  void update({String? design, Look? look, String? accent, BubbleShape? shape, String? bubble, String? background, double? textScale, bool? pattern, bool? dense, bool? menu, String? language}) {
     _apply({
       'design': design,
       'look': look?.name,
@@ -149,6 +154,7 @@ class ThemeSettings extends ChangeNotifier {
       'textScale': textScale,
       'pattern': pattern,
       'dense': dense,
+      'menu': menu,
       'language': language,
     });
     _save();

@@ -27,9 +27,12 @@ import 'update_page.dart';
 
 /// Übersicht der Einstellungen, jede Zeile führt auf eine eigene Seite.
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.account, required this.theme});
+  const SettingsPage({super.key, required this.account, required this.theme, this.menu});
   final AccountService account;
   final ThemeSettings theme;
+
+  /// Steht oben rechts, wenn es unten keine Leiste gibt.
+  final Widget? menu;
 
   Future<void> _signOut(BuildContext context) async {
     final yes = await showDialog<bool>(
@@ -54,7 +57,7 @@ class SettingsPage extends StatelessWidget {
     Widget row(IconData i, String title, String sub, VoidCallback tap) =>
         ListTile(leading: Icon(i), title: Text(title), subtitle: Text(sub), onTap: tap);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Settings'))),
+      appBar: AppBar(title: Text(tr('Settings')), actions: [?menu]),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -500,6 +503,11 @@ class _Appearance extends StatelessWidget {
           title: Text(tr('Compact chat list')),
           value: theme.dense,
           onChanged: (v) => theme.update(dense: v)),
+      // Auf breiten Bildschirmen steht die Navigation immer an der Seite.
+      if (MediaQuery.sizeOf(context).width < 760) chips(tr('Navigation'), [
+        chip(tr('Bar at the bottom'), !theme.menu, () => theme.update(menu: false)),
+        chip(tr('Menu at the top right'), theme.menu, () => theme.update(menu: true)),
+      ]),
       Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
           child: Text(tr('Text size'), style: t.textTheme.titleMediumEmphasized ?? t.textTheme.bodyLarge)),

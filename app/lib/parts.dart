@@ -95,3 +95,13 @@ class Hovering extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: child);
 }
+
+/// Zeile eines Dreipunktmenüs: Symbol und Text.
+PopupMenuItem<Future<void> Function()> menuEntry(IconData icon, String label, Future<void> Function() action) =>
+    PopupMenuItem(
+        value: action,
+        child: Builder(
+            builder: (context) => Row(spacing: 12, children: [
+                  Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  Flexible(child: Text(label)),
+                ])));

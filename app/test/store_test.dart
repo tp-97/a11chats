@@ -67,6 +67,39 @@ void main() {
     });
   });
 
+  test('Das Hauptnetzwerk steht für zusammengefasste Chats, je Person gibt es nur eines', () async {
+    final [a, b, d] = [
+      for (final id in ['a', 'b', 'd']) Room(id: RoomId('!$id:example.org'), client: client, membership: Membership.join),
+    ];
+    client.rooms.addAll([a, b, d]);
+    await store.mergePeople([a.id, b.id]);
+    expect(store.mainOf(a), a, reason: 'ohne Wahl steht jeder für sich');
+    expect(store.mainFirst([a, b]), [a, b]);
+
+    await store.setMain(b.id);
+    expect((store.mainOf(a), store.mainOf(b), store.mainOf(d)), (b, b, d));
+    expect(store.mainFirst([a, b]), [b, a]);
+    await store.setMain(a.id);
+    expect(store.main, {a.id});
+    expect(store.mainOf(b), a);
+
+    // Wer dazukommt, übernimmt es. Getrennt steht wieder jeder für sich.
+    await store.mergePeople([d.id, b.id]);
+    expect(store.mainOf(d), a);
+    // ignore: invalid_use_of_internal_member
+    a.membership = Membership.leave;
+    expect(store.mainOf(d), d, reason: 'einen verlassenen Chat gibt es nicht mehr');
+    // ignore: invalid_use_of_internal_member
+    a.membership = Membership.join;
+    await store.splitPerson(b.id);
+    expect(store.mainOf(b), b);
+
+    await store.mergePeople([a.id, b.id]);
+    await store.setMain(b.id, on: false);
+    expect(store.main, isEmpty);
+    expect(store.mainOf(b), b);
+  });
+
   test('Schon beschädigt gespeicherte Texte werden wieder lesbar', () async {
     await save(r'$a', _broken(_text, 1));
     await save(r'$b', _broken(_text, 3));
