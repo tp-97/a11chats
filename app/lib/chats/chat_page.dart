@@ -1288,22 +1288,23 @@ class _ChatPageState extends State<ChatPage> {
                 tooltip: tr('More'),
                 onSelected: (f) => f(),
                 itemBuilder: (_) => [
-                      PopupMenuItem(
-                          value: _info, child: Text(_room.isGroup ? tr('Group info') : tr('Contact info'))),
-                      PopupMenuItem(value: _search, child: Text(tr('Search'))),
-                      PopupMenuItem(value: _toDate, child: Text(tr('Go to date'))),
-                      PopupMenuItem(
-                          value: () => _ask((ai) async {
+                      menuEntry(Icons.info_outline, _room.isGroup ? tr('Group info') : tr('Contact info'), _info),
+                      menuEntry(Icons.search, tr('Search'), _search),
+                      menuEntry(Icons.calendar_today_outlined, tr('Go to date'), _toDate),
+                      menuEntry(
+                          Icons.summarize_outlined,
+                          tr('Summarize'),
+                          () => _ask((ai) async {
                                 final text = await ai.summarize(_material(150));
                                 if (context.mounted) await showText(context, tr('Summary'), text);
-                              }),
-                          child: Text(tr('Summarize'))),
-                      PopupMenuItem(
-                          value: () => _ask((ai) async {
+                              })),
+                      menuEntry(
+                          Icons.auto_awesome_outlined,
+                          tr('Suggest a reply'),
+                          () => _ask((ai) async {
                                 final text = await ai.reply(_material(30));
                                 if (mounted) _input.text = text.trim();
-                              }),
-                          child: Text(tr('Suggest a reply'))),
+                              })),
                     ]),
           ]);
     final page = Scaffold(

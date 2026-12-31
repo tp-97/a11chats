@@ -63,3 +63,13 @@ class Emblem extends StatelessWidget {
           decoration: ShapeDecoration(color: color, shape: MaterialShapeBorder(shape: MaterialShapes.cookie9Sided)),
           child: IconTheme.merge(data: IconThemeData(color: onColor), child: child));
 }
+
+/// Zeile eines Dreipunktmenüs: Symbol und Text.
+PopupMenuItem<Future<void> Function()> menuEntry(IconData icon, String label, Future<void> Function() action) =>
+    PopupMenuItem(
+        value: action,
+        child: Builder(
+            builder: (context) => Row(spacing: 12, children: [
+                  Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  Flexible(child: Text(label)),
+                ])));
