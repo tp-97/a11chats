@@ -4,6 +4,11 @@ import 'contacts.dart';
 import 'i18n.dart';
 import 'networks.dart';
 
+extension A11Sender on Event {
+  /// Name über oder vor einer Nachricht. Man selbst ist „Du“, nicht der eigene Profilname.
+  String get senderLabel => senderId == room.client.userID ? tr('You') : senderFromMemoryOrFallback.calcDisplayname();
+}
+
 /// So lange darf eine Benachrichtigung auf Name oder Bild warten.
 const senderWait = Duration(seconds: 2);
 

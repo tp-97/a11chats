@@ -98,6 +98,25 @@ void main() {
     await t.pump(const Duration(minutes: 4));
   });
 
+  testWidgets('In einem Chat steht über dem Treffer, von wem er ist, bei einem selbst „You“', (t) async {
+    c.fill(r, 1, local: 1);
+    c.stand(r, null);
+    final h = open();
+    await t.runAsync(() => h.catchUp(r));
+    c.receive(r, c.event(r, r'$ich', EventTypes.Message, {'msgtype': 'm.text', 'body': 'Nummer von mir'}, sender: '@me:example.org'));
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(body: SearchView(history: h, query: 'Nummer', rooms: c.rooms, single: true, onOpen: (_) {}))));
+    for (var i = 0; i < 20; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    Finder hit(String text, String name) => _see.descendant(of: _see.widgetWithText(ListTile, text), matching: _see.text(name));
+    expect(hit('Nummer von mir', 'You'), findsOneWidget);
+    expect(hit('Nummer 0', 'You'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(minutes: 4));
+  });
+
   test('Neues, Bearbeitetes und Gelöschtes stimmt', () async {
     c.fill(r, 50, local: 50);
     final h = open();

@@ -5,6 +5,7 @@ import '../core/account.dart';
 import '../core/format.dart';
 import '../core/i18n.dart';
 import '../core/networks.dart';
+import '../core/sender.dart';
 import 'avatar.dart';
 
 /// Gemerkte Nachrichten, wahlweise nur aus bestimmten Chats. Liefert die angetippte Nachricht.
@@ -66,7 +67,7 @@ class _BookmarksPageState extends State<BookmarksPage> {
                             title: Text(
                                 e == null
                                     ? (wait ? '' : failed ? tr('The message couldn\'t be loaded.') : tr('Message no longer available'))
-                                    : '${e.senderId == widget.account.client.userID ? tr('You') : e.senderFromMemoryOrFallback.calcDisplayname()}, ${listTime(e.originServerTs)}',
+                                    : '${e.senderLabel}, ${listTime(e.originServerTs)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis),
                             subtitle: e == null ? (failed ? Text(tr('Tap to try again.')) : null) : Text(preview(e), maxLines: 2, overflow: TextOverflow.ellipsis),

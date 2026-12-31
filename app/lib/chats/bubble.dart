@@ -7,6 +7,7 @@ import '../core/networks.dart';
 import '../core/place.dart';
 import '../core/poll.dart';
 import '../core/reactions.dart';
+import '../core/sender.dart';
 import '../motion.dart';
 import '../parts.dart';
 import '../theme.dart';
@@ -568,7 +569,7 @@ class _QuoteState extends State<_Quote> {
                             width: double.infinity,
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(e?.senderFromMemoryOrFallback.calcDisplayname() ?? '…',
+                              Text(e?.senderLabel ?? '…',
                                   style: t.labelMediumStrong?.copyWith(color: color)),
                               Text(e == null ? '' : preview(e),
                                   maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: color)),

@@ -1541,6 +1541,9 @@ void main() {
     testWidgets('Ohne ladbare Vorgeschichte geht es wie bei einem einzelnen Zitat in den Verlauf', (t) async {
       fill(start: false);
       await chat(t);
+      // Über dem Zitat steht, von wem es ist. Man selbst ist „You“, nicht der eigene Name.
+      expect(find.descendant(of: quote(r'$k3'), matching: find.text('You')), findsOneWidget);
+      expect(find.descendant(of: quote(r'$k4'), matching: find.text('Anna Lena')), findsOneWidget);
       // $k3 zitiert $k2. Worauf die antwortet, gibt es nicht mehr.
       await t.tap(quote(r'$k3'));
       await settle(t);

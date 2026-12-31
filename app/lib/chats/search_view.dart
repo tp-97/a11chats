@@ -12,6 +12,7 @@ import '../core/i18n.dart';
 import '../core/networks.dart';
 import '../core/poll.dart';
 import '../core/search.dart';
+import '../core/sender.dart';
 import '../motion.dart';
 import '../parts.dart';
 import 'avatar.dart';
@@ -169,7 +170,7 @@ class _SearchViewState extends State<SearchView> {
 
   Widget _tile(Hit hit, String query, TextTheme t) {
     final e = hit.event;
-    final name = widget.single ? e.senderFromMemoryOrFallback.calcDisplayname() : e.room.title;
+    final name = widget.single ? e.senderLabel : e.room.title;
     return ListTile(
         leading: widget.single
             ? null

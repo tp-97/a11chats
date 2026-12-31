@@ -10,6 +10,7 @@ import 'package:video_player/video_player.dart';
 import '../core/format.dart';
 import '../core/i18n.dart';
 import '../core/networks.dart';
+import '../core/sender.dart';
 import '../parts.dart';
 import 'emoji_picker.dart';
 import 'links.dart';
@@ -538,7 +539,6 @@ class _MediaViewerState extends State<MediaViewer> {
 
   Widget _top(BuildContext context, Event e) {
     final t = Theme.of(context).textTheme;
-    final own = e.senderId == e.room.client.userID;
     return AppBar(
       backgroundColor: _bar,
       foregroundColor: Colors.white,
@@ -546,7 +546,7 @@ class _MediaViewerState extends State<MediaViewer> {
       systemOverlayStyle: SystemUiOverlayStyle.light,
       titleSpacing: 0,
       title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(own ? tr('You') : e.senderFromMemoryOrFallback.calcDisplayname(),
+        Text(e.senderLabel,
             maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleMedium?.copyWith(color: Colors.white)),
         Text('${dayLabel(e.originServerTs)}, ${clock(e.originServerTs)}',
             style: t.bodySmall?.copyWith(color: Colors.white70)),
