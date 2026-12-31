@@ -416,6 +416,8 @@ const de = <String, String>{
   'Apricot': 'Aprikose',
   'Mustard': 'Senf',
   'Graphite': 'Graphit',
+  'Paper': 'Papier',
+  'Contrast': 'Kontrast',
   'Same as accent': 'Wie Akzent',
   'Mint': 'Minze',
   'Sky': 'Himmel',

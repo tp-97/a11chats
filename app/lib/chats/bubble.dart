@@ -74,6 +74,8 @@ class MessageBubble extends StatelessWidget {
       this.collapsed = false,
       this.bookmarked = false,
       this.selectable = false,
+      this.free = false,
+      this.title,
       this.onName,
       this.onLive,
       this.quoting = true,
@@ -117,6 +119,12 @@ class MessageBubble extends StatelessWidget {
 
   /// Der Text lässt sich markieren und kopieren. Das braucht langes Drücken, [onActions] bleibt dann leer.
   final bool selectable;
+
+  /// Steht außerhalb des Verlaufs auf dunklem Grund. Ohne Blase braucht sie dort eine eigene Fläche.
+  final bool free;
+
+  /// Name des Gegenübers in einem Einzelchat, falls die Nachricht ihn zeigt.
+  final String? title;
 
   /// Tipp auf den Namen über der Nachricht.
   final VoidCallback? onName;
@@ -164,7 +172,8 @@ class MessageBubble extends StatelessWidget {
     final t = Theme.of(context);
     final s = t.colorScheme;
     final dark = s.brightness == Brightness.dark;
-    final bg = _own ? theme.ownBubble(s) : theme.otherBubble(s);
+    final stream = DesignParts.of(context).stream, floating = DesignParts.of(context).floating;
+    final bg = stream ? Colors.transparent : _own ? theme.ownBubble(s) : theme.otherBubble(s);
     final fg = s.onSurface;
     final display = event.getDisplayEvent(timeline);
     final edited = event.hasAggregatedEvents(timeline, RelationshipTypes.edit) && lostMedia(display) == null;
@@ -182,7 +191,7 @@ class MessageBubble extends StatelessWidget {
     final big = Radius.circular(theme.radius);
     // Die Ecke oben zeigt sonst den Anfang, in Gruppen rücken die Blasen dort zusammen.
     final small = Radius.circular(theme.joined ? 5 : 3);
-    final top = first != theme.joined ? small : big, bottom = theme.joined && !last ? small : big;
+    final top = first != theme.joined && !floating ? small : big, bottom = theme.joined && !last ? small : big;
     final meta = t.textTheme.labelSmall?.copyWith(color: fg.withValues(alpha: 0.7));
     final sticker = hasFile(display) && isStickerImage(display) && !event.redacted;
     final link = event.redacted ? null : LinkPreview.of(display);
@@ -204,7 +213,10 @@ class MessageBubble extends StatelessWidget {
       if (_own) _status(s, fg),
     ]);
 
-    final name = showName && first && !_own
+    // Ohne Blasen steht die Uhrzeit der ersten Nachricht oben neben dem Namen.
+    final end = stream && first ? null : info;
+
+    final name = showName && first && !_own && !stream
         ? Semantics(
             button: onName != null,
             onTapHint: onName == null ? null : tr('show preview'),
@@ -217,6 +229,54 @@ class MessageBubble extends StatelessWidget {
         : null;
     final quoted = quote ? _Quote(event: event, timeline: timeline, color: fg, onTap: onQuote) : null;
 
+    final body = _timed(text && post == null ? end : null, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ?name,
+      ?quoted,
+      if (link != null) LinkPreviewCard(event: event, preview: link, color: fg, small: collapsed),
+      if (text && post != null) ...[
+        if (post.rest.isNotEmpty) _text(post.rest, t, fg),
+        ?_translated(t, fg),
+        _postBar(post, fg, end),
+      ] else if (text && translation != null) ...[
+        _text(display.plaintextBody, t, fg),
+        _translated(t, fg, end)!,
+      ] else if (text)
+        _text(display.plaintextBody, t, fg, end)
+      else ...[
+        _content(display, t, fg),
+        if (transcript != null)
+          ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 280),
+              child: _linked(transcript!, t.textTheme.bodyMedium?.copyWith(color: fg))),
+        if (transcript != null && onWording != null)
+          Semantics(
+              button: true,
+              child: InkWell(
+                  onTap: onWording,
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(wording ? tr('Show short version') : tr('Show full transcript'),
+                          style: t.textTheme.labelMedium?.copyWith(color: s.primary))))),
+        if (_translated(t, fg) case final x?)
+          ConstrainedBox(constraints: const BoxConstraints(maxWidth: 280), child: x),
+        if (post != null)
+          _postBar(post, fg, end)
+        else if (end != null)
+          Align(alignment: Alignment.centerRight, child: end),
+      ],
+    ]));
+
+    Widget held(Widget child) => GestureDetector(
+        // Ohne Blase zählt die ganze Zeile, auch rechts neben kurzem Text.
+        behavior: stream ? HitTestBehavior.opaque : null,
+        onLongPress: onActions,
+        onSecondaryTap: onActions,
+        // Sonst gälte ein Tipp auf die Blase als Tipp daneben und schlösse das Menü.
+        onTap: selectable ? () {} : null,
+        excludeFromSemantics: selectable,
+        child: child);
+
     return Swipe(
       key: ValueKey('s${event.eventId}'),
       direction: onReply == null ? DismissDirection.none : DismissDirection.startToEnd,
@@ -225,17 +285,16 @@ class MessageBubble extends StatelessWidget {
           alignment: Alignment.centerLeft, padding: const EdgeInsets.only(left: 20), child: const Icon(Icons.reply)),
       onSwipe: (_) async => onReply?.call(),
       child: Align(
-        alignment: _own ? Alignment.centerRight : Alignment.centerLeft,
+        alignment: _own && !stream ? Alignment.centerRight : Alignment.centerLeft,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(12, first ? 8 : 2, 12, 0),
-          child: _whole(Column(crossAxisAlignment: _own ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
-            GestureDetector(
-              onLongPress: onActions,
-              onSecondaryTap: onActions,
-              // Sonst gälte ein Tipp auf die Blase als Tipp daneben und schlösse das Menü.
-              onTap: selectable ? () {} : null,
-              excludeFromSemantics: selectable,
-              child: visual ? _visual(t, bg, fg, info, name: name, quote: quoted) : Container(
+          padding: EdgeInsets.fromLTRB(12, first ? (stream ? 12 : 8) : 2, 12, 0),
+          child: _whole((stream ? held : (Widget w) => w)(_beside(context, info, Column(crossAxisAlignment: _own && !stream ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+            (stream ? (Widget w) => w : held)(
+              visual
+                  ? _visual(t, bg, fg, end, name: name, quote: quoted)
+                  : stream
+                      ? SizedBox(width: double.infinity, child: body)
+                      : Container(
                 constraints: BoxConstraints(maxWidth: (MediaQuery.sizeOf(context).width * 0.8).clamp(0, 520)),
                 padding: sticker ? EdgeInsets.zero : const EdgeInsets.fromLTRB(10, 6, 10, 5),
                 decoration: BoxDecoration(
@@ -247,49 +306,15 @@ class MessageBubble extends StatelessWidget {
                         bottomRight: _own ? bottom : big),
                     boxShadow: sticker || dark || theme.joined
                         ? null
-                        : [BoxShadow(color: Colors.black.withValues(alpha: 0.08), offset: const Offset(0, 1), blurRadius: 1)]),
+                        : floating
+                            ? const [BoxShadow(color: Color(0x14000000), offset: Offset(0, 2), blurRadius: 8)]
+                            : [BoxShadow(color: Colors.black.withValues(alpha: 0.08), offset: const Offset(0, 1), blurRadius: 1)]),
                 // Ein Zitat und die Uhrzeit unter Medien gehen über die ganze Blase.
                 // Dafür muss erst ihre Breite feststehen, was einen zweiten
                 // Durchgang kostet. Reiner Text kommt ohne aus.
                 child: _intrinsic(
                   !text || quote || post != null,
-                  _timed(text && post == null ? info : null, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    ?name,
-                    ?quoted,
-                    if (link != null) LinkPreviewCard(event: event, preview: link, color: fg, small: collapsed),
-                    if (text && post != null) ...[
-                      if (post.rest.isNotEmpty) _text(post.rest, t, fg),
-                      ?_translated(t, fg),
-                      _postBar(post, fg, info),
-                    ] else if (text && translation != null) ...[
-                      _text(display.plaintextBody, t, fg),
-                      _translated(t, fg, info)!,
-                    ] else if (text)
-                      _text(display.plaintextBody, t, fg, info)
-                    else ...[
-                      _content(display, t, fg),
-                      if (transcript != null)
-                        ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 280),
-                            child: _linked(transcript!, t.textTheme.bodyMedium?.copyWith(color: fg))),
-                      if (transcript != null && onWording != null)
-                        Semantics(
-                            button: true,
-                            child: InkWell(
-                                onTap: onWording,
-                                borderRadius: BorderRadius.circular(6),
-                                child: Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 8),
-                                    child: Text(wording ? tr('Show short version') : tr('Show full transcript'),
-                                        style: t.textTheme.labelMedium?.copyWith(color: s.primary))))),
-                      if (_translated(t, fg) case final x?)
-                        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 280), child: x),
-                      if (post != null)
-                        _postBar(post, fg, info)
-                      else
-                        Align(alignment: Alignment.centerRight, child: info),
-                    ],
-                  ])),
+                  body,
                 ),
               ),
             ),
@@ -313,7 +338,11 @@ class MessageBubble extends StatelessWidget {
                                     child: Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                         decoration: BoxDecoration(
-                                            color: value.mine ? s.secondaryContainer : s.surface,
+                                            color: value.mine
+                                                ? s.secondaryContainer
+                                                : stream
+                                                    ? s.surfaceContainerHighest
+                                                    : s.surface,
                                             borderRadius: BorderRadius.circular(10)),
                                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                                           key.startsWith('mxc://') ? _customEmoji(Uri.parse(key)) : Flexible(child: Text(key)),
@@ -328,10 +357,59 @@ class MessageBubble extends StatelessWidget {
                                                           child: Text(key: ValueKey(value.count), '${value.count}')))),
                                         ]))),
                             ]))),
-          ])),
+          ])))),
         ),
       ),
     );
+  }
+
+  /// Ohne Blasen: links das Bild, darüber Name und Uhrzeit, beides nur am Anfang einer Folge.
+  Widget _beside(BuildContext context, Widget info, Widget content) {
+    if (!DesignParts.of(context).stream) return content;
+    final t = Theme.of(context), s = t.colorScheme;
+    final sender = event.senderFromMemoryOrFallback, group = event.room.isGroup;
+    final name = _own ? tr('You') : (group ? null : title) ?? sender.calcDisplayname();
+    final face = A11Avatar(
+        client: event.room.client,
+        name: name,
+        uri: sender.avatarUrl ?? (_own || group ? null : event.room.avatar),
+        size: 34);
+    final row = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(width: 34, child: first ? GestureDetector(onTap: onName, child: face) : null),
+      const SizedBox(width: 10),
+      Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (first)
+          Row(crossAxisAlignment: CrossAxisAlignment.center, spacing: 8, children: [
+            Flexible(
+                child: Semantics(
+                    button: onName != null,
+                    onTapHint: onName == null ? null : tr('show preview'),
+                    child: InkWell(
+                        onTap: onName,
+                        child: Text(name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: _own
+                                    ? s.primary
+                                    : group
+                                        ? _nameColor(s.brightness == Brightness.dark)
+                                        : s.onSurface))))),
+            info,
+          ]),
+        content,
+      ])),
+    ]);
+    return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: free
+            ? Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: s.surface, borderRadius: BorderRadius.circular(8)),
+                child: row)
+            : row);
   }
 
   Widget _whole(Widget child) =>
@@ -444,7 +522,7 @@ class MessageBubble extends StatelessWidget {
 
   /// Fotos und Videos sind selbst die Blase, ohne Rand. Ein Zitat hängt oben
   /// daran, der mitgeschickte Text unten. Ohne Text steht die Uhrzeit darunter.
-  Widget _visual(ThemeData t, Color bg, Color fg, Widget info, {Widget? name, Widget? quote}) {
+  Widget _visual(ThemeData t, Color bg, Color fg, Widget? info, {Widget? name, Widget? quote}) {
     final shown = [for (final e in _all) e.getDisplayEvent(timeline)];
     final (caption, link, post) = shown
             .map((e) => (captionOf(e), LinkPreview.of(e), SharedPost.of(e)))
@@ -452,10 +530,11 @@ class MessageBubble extends StatelessWidget {
             .firstOrNull ??
         (null, null, null);
     final round = Radius.circular(theme.radius);
+    final side = theme.stream ? 0.0 : 10.0;
     final below = caption == null
         ? null
         : Container(
-            padding: const EdgeInsets.fromLTRB(10, 6, 10, 5),
+            padding: EdgeInsets.fromLTRB(side, 6, side, 5),
             decoration: BoxDecoration(
                 color: bg,
                 borderRadius:
@@ -475,16 +554,16 @@ class MessageBubble extends StatelessWidget {
     final above = quote == null
         ? null
         : Container(
-            padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+            padding: EdgeInsets.fromLTRB(side, 6, side, 0),
             decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.vertical(top: round)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [?name, quote]));
-    return Column(crossAxisAlignment: _own ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+    return Column(crossAxisAlignment: _own && !theme.stream ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
       if (above == null) ?name,
       if (stack.isEmpty)
         MediaFrame(event: shown.first, radius: theme.radius, onOpen: onOpen, above: above, below: below)
       else
         MediaStack(events: shown, radius: theme.radius, onOpen: onOpen, below: below),
-      if (below == null) Padding(padding: const EdgeInsets.only(top: 3), child: info),
+      if (below == null && info != null) Padding(padding: const EdgeInsets.only(top: 3), child: info),
     ]);
   }
 
@@ -500,14 +579,14 @@ class MessageBubble extends StatelessWidget {
   }
 
   /// Knopf zum Beitrag, rechts daneben die Uhrzeit. Ist es zu eng, steht sie darunter.
-  Widget _postBar(SharedPost post, Color fg, Widget info) => Padding(
+  Widget _postBar(SharedPost post, Color fg, Widget? info) => Padding(
       padding: const EdgeInsets.only(top: 4),
       child: OverflowBar(
           alignment: MainAxisAlignment.spaceBetween,
           overflowAlignment: OverflowBarAlignment.end,
           spacing: 12,
           overflowSpacing: 4,
-          children: [PostButton(post, color: fg), info]));
+          children: [PostButton(post, color: fg), ?info]));
 
   Widget _linked(String text, TextStyle? style) =>
       _marking(Text.rich(TextSpan(children: linkSpans(text, style)), style: style));

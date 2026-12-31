@@ -398,7 +398,7 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
         final room = _selected == null ? null : _client.getRoomById(RoomId(_selected!));
         return Row(children: [
           SizedBox(width: 380, child: list),
-          const VerticalDivider(width: 1),
+          if (!DesignParts.of(context).floating) const VerticalDivider(width: 1),
           Expanded(
               child: room == null
                   ? Center(child: Text(tr('Select a chat on the left.')))
@@ -499,16 +499,21 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
             separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (_, i) => Center(child: row[i])));
     final scrolls = !searching && shown.isNotEmpty;
+    final parts = DesignParts.of(context);
+    final field = BorderRadius.circular(parts.stream ? 6 : 26);
     return Scaffold(
-      floatingActionButton: FloatingActionButton(
-          heroTag: null, tooltip: tr('New chat'), onPressed: _newChat, child: const Icon(Icons.add_comment_outlined)),
+      floatingActionButton: Padding(
+          // Über der schwebenden Navigation.
+          padding: EdgeInsets.only(bottom: parts.floating ? MediaQuery.paddingOf(context).bottom : 0),
+          child: FloatingActionButton(
+              heroTag: null, tooltip: tr('New chat'), onPressed: _newChat, child: const Icon(Icons.add_comment_outlined))),
       // Der Startfokus liegt auf der Seite. Sonst bekäme ihn das Suchfeld, und im Browser
       // würde ein Tipp darauf mit Bedienhilfen nichts mehr bewirken.
       body: Focus(autofocus: true, child: SafeArea(bottom: false, child: Column(children: [
         Swap(
             child: _marked.isNotEmpty ? _markBar() : Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                child: TextField(
+                child: _hovering(TextField(
                     controller: _search,
                     focusNode: _searchFocus,
                     onChanged: (_) => setState(() {}),
@@ -526,8 +531,8 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
                                     tooltip: tr('Clear search'),
                                     icon: const Icon(Icons.close),
                                     onPressed: () => setState(_search.clear))),
-                        fillColor: DesignParts.of(context).raised ?? t.colorScheme.surfaceContainerHigh,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: BorderSide.none))))),
+                        fillColor: parts.raised ?? t.colorScheme.surfaceContainerHigh,
+                        border: OutlineInputBorder(borderRadius: field, borderSide: BorderSide.none)))))),
         const UpdateLine(),
         ReloadLine(sending: () => widget.account.outbox.busy),
         _ImportLine(widget.account.imports, onTap: widget.onOpenNetworks),
@@ -572,6 +577,8 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
       ]))),
     );
   }
+
+  Widget _hovering(Widget field) => DesignParts.of(context).floating ? Hovering(radius: 26, child: field) : field;
 
   Widget _empty(bool none) => Center(
       child: Padding(
@@ -621,8 +628,10 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
       else if (notifyOf(widget.account, r) == Notify.mentions)
         Icon(Icons.alternate_email, size: 16, color: s.onSurfaceVariant, semanticLabel: tr('only mentions')),
     ];
-    final raised = DesignParts.of(context).raised;
-    final corners = raised == null ? null : open || marked ? BorderRadius.circular(30) : groupCorners(first: top, last: bottom);
+    final parts = DesignParts.of(context), raised = parts.raised;
+    final small = widget.theme.dense;
+    final face = parts.stream ? (small ? 32.0 : 40.0) : (small ? 42.0 : 52.0);
+    final corners = raised == null ? null : parts.floating ? BorderRadius.circular(22) : open || marked ? BorderRadius.circular(30) : groupCorners(first: top, last: bottom);
     return _framed(_tileKey(r), corners, open || marked ? s.secondaryContainer : raised, (key, frame) => Swipe(
       key: key,
       threshold: 0.4,
@@ -639,11 +648,11 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
         selectedTileColor: corners != null ? Colors.transparent : marked ? s.secondaryContainer : s.surfaceContainerHigh,
         selectedColor: s.onSurface,
         visualDensity: VisualDensity.standard,
-        minTileHeight: widget.theme.dense ? 56 : 72,
-        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: widget.theme.dense ? 0 : 4),
+        minTileHeight: parts.stream ? (small ? 46 : 58) : (small ? 56 : 72),
+        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: small || parts.stream ? 0 : 4),
         leading: marked
             ? Emblem(
-                size: widget.theme.dense ? 42 : 52,
+                size: face,
                 color: s.primary,
                 onColor: s.onPrimary,
                 child: Icon(Icons.check, semanticLabel: tr('selected')))
@@ -652,7 +661,7 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
                 onTap: choosing ? null : () => _preview(person),
                 label: tr('Preview of {0}', [r.title]),
                 child: A11Avatar(
-                    client: _client, name: r.title, uri: r.avatar, network: r.network, size: widget.theme.dense ? 42 : 52)),
+                    client: _client, name: r.title, uri: r.avatar, network: r.network, size: face)),
         title: Row(spacing: 6, children: [
           Flexible(
               child: Text(r.title,
@@ -711,11 +720,21 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
   /// Der Schlüssel gehört immer nach außen, daran erkennt die Liste ihre Zeilen wieder.
   Widget _framed(Key key, BorderRadius? corners, Color? color, Widget Function(Key?, Widget Function(Widget)) build) =>
       corners == null
-          ? build(key, (tile) => tile)
-          : Padding(
-              key: key,
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 2),
-              child: build(null, (tile) => Morph(color: color!, corners: corners, child: tile)));
+          ? build(key, DesignParts.of(context).stream ? _ruled : (tile) => tile)
+          : DesignParts.of(context).floating
+              ? Padding(
+                  key: key,
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: build(null, (tile) => Morph(color: color!, corners: corners, elevation: 2, child: tile)))
+              : Padding(
+                  key: key,
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 2),
+                  child: build(null, (tile) => Morph(color: color!, corners: corners, child: tile)));
+
+  Widget _ruled(Widget tile) => DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant))),
+      child: tile);
 
   String _reacted(Room r, Event reaction, String text) {
     final key = reactionKey(reaction)!;
@@ -762,7 +781,8 @@ class HeaderList extends StatelessWidget {
       SliverFadeTransition(
           opacity: shown,
           sliver: SliverPadding(
-              padding: const EdgeInsets.only(bottom: 88),
+              // Die Höhe einer schwebenden Navigation kommt als Rand dazu.
+              padding: EdgeInsets.only(bottom: 88 + MediaQuery.paddingOf(context).bottom),
               sliver: SliverList.builder(
                   findChildIndexCallback: (k) => (places ??= {for (final (i, k) in keys.indexed) k: i})[k],
                   itemCount: itemCount,

@@ -10,6 +10,7 @@ import 'core/updates.dart';
 import 'core/web_version.dart';
 import 'motion.dart';
 import 'networks_page.dart';
+import 'parts.dart';
 import 'permissions_page.dart';
 import 'settings_page.dart';
 import 'theme.dart';
@@ -114,31 +115,57 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           active: _tab == 1),
       SettingsPage(account: widget.account, theme: widget.theme),
     ]));
+    final parts = DesignParts.of(context);
     final layout = LayoutBuilder(builder: (context, box) {
       if (box.maxWidth >= 760) {
-        return Scaffold(
-            body: Row(children: [
-          NavigationRail(
+        final rail = NavigationRail(
               selectedIndex: _tab,
               labelType: NavigationRailLabelType.all,
               onDestinationSelected: _show,
               destinations: [
                 for (final (icon, active, label) in items)
                   NavigationRailDestination(icon: Icon(icon), selectedIcon: Icon(active), label: Text(label)),
-              ]),
-          const VerticalDivider(width: 1),
+              ]);
+        return Scaffold(
+            body: Row(children: [
+          if (parts.floating)
+            Padding(padding: const EdgeInsets.fromLTRB(12, 12, 4, 12), child: Hovering(child: rail))
+          else ...[
+            rail,
+            const VerticalDivider(width: 1),
+          ],
           Expanded(child: pages),
         ]));
       }
+      final bar = NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: _show,
+          destinations: [
+            for (final (icon, active, label) in items)
+              NavigationDestination(icon: Icon(icon), selectedIcon: Icon(active), label: label),
+          ]);
       return Scaffold(
+          // Schwebt die Leiste, laufen die Listen dahinter weiter und bekommen ihre Höhe als Rand.
+          extendBody: parts.floating,
           body: pages,
-          bottomNavigationBar: NavigationBar(
-              selectedIndex: _tab,
-              onDestinationSelected: _show,
-              destinations: [
-                for (final (icon, active, label) in items)
-                  NavigationDestination(icon: Icon(icon), selectedIcon: Icon(active), label: label),
-              ]));
+          bottomNavigationBar: parts.floating
+              ? SafeArea(
+                  minimum: const EdgeInsets.only(bottom: 14),
+                  child: Center(
+                      heightFactor: 1,
+                      child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 312),
+                          child: Hovering(
+                              radius: 31,
+                              child: MediaQuery.removePadding(
+                                  context: context, removeTop: true, removeBottom: true, child: bar)))))
+              : parts.stream
+                  ? DecoratedBox(
+                      position: DecorationPosition.foreground,
+                      decoration: BoxDecoration(
+                          border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant))),
+                      child: bar)
+                  : bar);
     });
     // Zurück führt erst zu den Chats und verlässt die App nur von dort.
     return PopScope(canPop: _tab == 0, onPopInvokedWithResult: (popped, _) => popped ? null : _show(0), child: layout);

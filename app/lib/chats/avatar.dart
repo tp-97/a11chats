@@ -78,7 +78,7 @@ Future<Uint8List?> loadFullAvatar(Client client, Uri mxc) async {
   }
 }
 
-/// Rundes Profilbild mit kleinem Netzwerk-Zeichen.
+/// Profilbild mit kleinem Netzwerk-Zeichen, je nach Theme rund oder eckig.
 class A11Avatar extends StatelessWidget {
   const A11Avatar({super.key, required this.client, required this.name, this.uri, this.network, this.size = 50});
   final Client client;
@@ -97,14 +97,16 @@ class A11Avatar extends StatelessWidget {
             child: Text(letters.isEmpty ? '#' : letters.characters.first.toUpperCase(),
                 style: TextStyle(fontSize: size * 0.4, fontWeight: FontWeight.w600, color: s.onSecondaryContainer))));
     final n = network;
+    final square = DesignParts.of(context).stream;
+    Widget clip(Widget image) =>
+        square ? ClipRRect(borderRadius: squareAvatar(size), child: image) : ClipOval(child: image);
     return ExcludeSemantics(
       child: SizedBox(
         width: size,
         height: size,
         child: Stack(clipBehavior: Clip.none, children: [
           Positioned.fill(
-              child: ClipOval(
-                  child: uri == null
+              child: clip(uri == null
                       ? fallback
                       : FutureBuilder(
                           initialData: _ready['$uri'],
@@ -170,7 +172,11 @@ class TappableAvatar extends StatelessWidget {
             Positioned.fill(
                 child: Material(
                     type: MaterialType.transparency,
-                    child: InkWell(customBorder: const CircleBorder(), onTap: onTap))),
+                    child: InkWell(
+                        customBorder: DesignParts.of(context).stream
+                            ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))
+                            : const CircleBorder(),
+                        onTap: onTap))),
           ]));
 }
 

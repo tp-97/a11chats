@@ -59,7 +59,7 @@ class SettingsPage extends StatelessWidget {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
+          child: ListView(padding: EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom), children: [
             Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                 child: Row(spacing: 16, children: [
@@ -468,14 +468,16 @@ class _Appearance extends StatelessWidget {
       ]),
       chips(tr('Accent color'), [
         for (final MapEntry(key: name, value: color) in accents.entries)
-          chip(tr(name), theme.accent == name, () => theme.update(accent: name), color),
+          // Schwarz wird im Dunkeln zu Weiß, als Akzent und hier im Punkt.
+          chip(tr(name), theme.accent == name, () => theme.update(accent: name),
+              color == Colors.black && dark ? Colors.white : color),
       ]),
-      chips(tr('Your message bubbles'), [
+      if (!theme.stream) chips(tr('Your message bubbles'), [
         for (final MapEntry(key: name, value: c) in bubbleColors.entries)
           chip(tr(name), theme.bubble == name, () => theme.update(bubble: name),
               c == null ? accents[theme.accent]! : (dark ? c.$2 : c.$1)),
       ]),
-      chips(tr('Bubble shape'), [
+      if (!theme.stream) chips(tr('Bubble shape'), [
         for (final (shape, label) in [
           (BubbleShape.round, tr('Round')),
           (BubbleShape.soft, tr('Soft')),
@@ -488,7 +490,7 @@ class _Appearance extends StatelessWidget {
           chip(tr(name), theme.background == name, () => theme.update(background: name),
               c == null ? accents[theme.accent]! : (dark ? c.$2 : c.$1)),
       ]),
-      SwitchListTile(
+      if (!theme.stream) SwitchListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 20),
           title: Text(tr('Background pattern')),
           value: theme.pattern,
@@ -528,6 +530,7 @@ class _ThemeCard extends StatelessWidget {
     final accent = accents[theme.accent]!;
     final big = Radius.circular(design.radius(theme.shape) * 0.6);
     final small = design.joined ? const Radius.circular(3) : big;
+    final radius = BorderRadius.circular(design.joined ? 24 : design.floating ? 20 : design.stream ? 6 : 12);
     Widget bubble(bool own, double width, {bool first = true, bool last = true}) => Align(
         alignment: own ? Alignment.centerRight : Alignment.centerLeft,
         child: Container(
@@ -545,18 +548,18 @@ class _ThemeCard extends StatelessWidget {
         selected: on,
         child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(design.joined ? 24 : 12),
+            borderRadius: radius,
             child: SizedBox(
                 width: 150,
                 child: Column(spacing: 6, children: [
                   Container(
                       padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
                       decoration: BoxDecoration(
-                          color: design.chatBackground(s, accent), borderRadius: BorderRadius.circular(design.joined ? 24 : 12)),
+                          color: design.chatBackground(s, accent), borderRadius: radius),
                       foregroundDecoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(design.joined ? 24 : 12),
+                          borderRadius: radius,
                           border: Border.all(color: on ? t.colorScheme.primary : t.colorScheme.outlineVariant, width: on ? 3 : 1)),
-                      child: Column(spacing: 3, children: [
+                      child: design.stream ? _lines(s) : design.floating ? _hovers(s, bubble) : Column(spacing: 3, children: [
                         bubble(false, 82, last: false),
                         bubble(false, 58, first: false),
                         bubble(true, 74),
@@ -571,6 +574,59 @@ class _ThemeCard extends StatelessWidget {
                       ])),
                   Text(design.name, textAlign: TextAlign.center, style: t.textTheme.labelLargeStrong),
                 ]))));
+  }
+
+  static Widget _bar(Color c, double width, double height, [double radius = 2]) => Container(
+      width: width, height: height, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(radius)));
+
+  /// So hoch wie die Vorschau mit Blasen.
+  static const _height = 94.0;
+
+  /// Text ohne Blasen, links die eckigen Bilder.
+  Widget _lines(ColorScheme s) {
+    final text = s.onSurface.withValues(alpha: 0.3);
+    Widget post(Color face, Color name, List<double> widths) => Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 7, children: [
+          _bar(face, 16, 16, 4),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 4, children: [
+            _bar(name, 34, 5),
+            for (final w in widths) _bar(text, w, 4),
+          ]),
+        ]);
+    return SizedBox(
+        height: _height,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          post(s.secondaryContainer, s.onSurface, const [96, 72, 88]),
+          const SizedBox(height: 7),
+          Container(height: 1, color: s.outlineVariant),
+          const SizedBox(height: 7),
+          post(s.primary, s.primary, const [64]),
+          const Spacer(),
+          Container(
+              height: 18,
+              decoration: BoxDecoration(border: Border.all(color: s.outline), borderRadius: BorderRadius.circular(4))),
+        ]));
+  }
+
+  /// Blasen, die hinter schwebenden Leisten verschwinden.
+  Widget _hovers(ColorScheme s, Widget Function(bool own, double width) bubble) {
+    Widget hover(double? width, Color color) => Container(
+        width: width,
+        height: 20,
+        decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: const [BoxShadow(color: DesignParts.shadow, offset: Offset(0, 2), blurRadius: 5)]));
+    return SizedBox(
+        height: _height,
+        child: Stack(children: [
+          Positioned(left: 0, right: 0, top: 11, child: Column(spacing: 5, children: [bubble(false, 82), bubble(true, 74), bubble(false, 58)])),
+          Positioned(left: 0, right: 0, top: 0, child: hover(null, s.surface)),
+          Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Row(spacing: 6, children: [Expanded(child: hover(null, s.surface)), hover(20, s.primary)])),
+        ]));
   }
 }
 

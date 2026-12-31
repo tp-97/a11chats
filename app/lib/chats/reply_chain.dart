@@ -79,9 +79,9 @@ class ChainBubbles extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (!whole) DayMark(tr('The beginning couldn\'t be loaded.')),
+        if (!whole) DayMark(tr('The beginning couldn\'t be loaded.'), free: true),
         for (final (i, e) in events.indexed) ...[
-          if (i == 0 || dayOf(events[i - 1].originServerTs) != dayOf(e.originServerTs)) DayMark(dayLabel(e.originServerTs)),
+          if (i == 0 || dayOf(events[i - 1].originServerTs) != dayOf(e.originServerTs)) DayMark(dayLabel(e.originServerTs), free: true),
           ColoredBox(
               key: identical(e, quoted) ? target : null,
               color: lit && identical(e, quoted) ? Colors.white.withValues(alpha: 0.18) : Colors.transparent,
@@ -95,11 +95,15 @@ class ChainBubbles extends StatelessWidget {
 
 /// Der Tag oder ein kurzer Hinweis zwischen den Nachrichten.
 class DayMark extends StatelessWidget {
-  const DayMark(this.text, {super.key});
+  const DayMark(this.text, {super.key, this.free = false});
   final String text;
+
+  /// Steht auf dunklem Grund und braucht immer eine eigene Fläche.
+  final bool free;
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    if (DesignParts.of(context).stream && !free) return RuledLabel(text, color: t.colorScheme.onSurfaceVariant);
     return Center(
         heightFactor: 1,
         child: Padding(
@@ -112,6 +116,26 @@ class DayMark extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: t.textTheme.labelMediumStrong?.copyWith(color: t.colorScheme.onSurfaceVariant))))));
   }
+}
+
+/// Beschriftung mitten in einer Linie über die ganze Breite.
+class RuledLabel extends StatelessWidget {
+  const RuledLabel(this.text, {super.key, required this.color, this.line});
+  final String text;
+  final Color color;
+  final Color? line;
+  @override
+  Widget build(BuildContext context) => Padding(
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 2),
+      child: Row(spacing: 10, children: [
+        Expanded(child: Divider(height: 1, color: line)),
+        Flexible(
+            flex: 0,
+            child: Text(text,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w600))),
+        Expanded(child: Divider(height: 1, color: line)),
+      ]));
 }
 
 /// Zeigt die Antwortkette von [from] und springt darin zur zitierten Nachricht [quoted].

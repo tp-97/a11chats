@@ -772,6 +772,8 @@ class _ChatPageState extends State<ChatPage> {
                   collapsed: store.collapsed.contains(e.room.id),
                   bookmarked: row.any((x) => store.isBookmarked(x.eventId)),
                   selectable: true,
+                  free: true,
+                  title: _titleOf(e.room),
                   onLive: _live(e) ? closing(() => _showLive(e)) : null,
                   onQuote: e.inReplyToEventId() == null ? null : closing(() => _toQuoted(e)),
                   onReply: null,
@@ -1019,11 +1021,16 @@ class _ChatPageState extends State<ChatPage> {
         translation: _translations[e.eventId],
         collapsed: true,
         quoting: false,
+        free: true,
+        title: _titleOf(e.room),
         onReply: null,
         onTap: onTap,
         onOpen: () {},
         onReact: (_, _) {});
   }
+
+  /// Zusammengefasste Chats heißen alle wie die Person.
+  String? _titleOf(Room r) => r.isGroup ? null : widget.rooms.first.title;
 
   void _unshade() => setState(() => _shaded = false);
 
@@ -1355,11 +1362,69 @@ class _ChatPageState extends State<ChatPage> {
                     ]),
           ]);
     final chain = _chain, shaded = _shaded && chain != null;
+    final floating = DesignParts.of(context).floating;
+    final background = widget.theme.chatBackground(s, store.backgrounds[widget.rooms.first.id]);
+    final planned = ListenableBuilder(
+        listenable: widget.account.planned,
+        builder: (context, _) => Unfold(child: switch (widget.account.planned.of(widget.rooms)) {
+              [] => null,
+              final list => _PlannedLine(list, onTap: () async {
+                  await Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => PlannedPage(account: widget.account, rooms: widget.rooms)));
+                }),
+            }));
+    final composer = Composer(
+        account: widget.account,
+        room: _room,
+        input: _input,
+        focus: _focusNode,
+        reply: _reply,
+        edit: _edit,
+        timeline: _timelines[_reply?.room.id],
+        merged: widget.rooms.length > 1,
+        onQuote: chain == null ? null : () => setState(() => _shaded = !_shaded),
+        onDone: _done);
+    final toEnd = ValueListenableBuilder(
+        valueListenable: _atEnd,
+        builder: (_, end, _) => AnimatedSwitcher(
+            duration: Motion.of(context, Motion.bouncy, ms: 160).time,
+            reverseDuration: const Duration(milliseconds: 160),
+            switchInCurve: Motion.of(context, Motion.bouncy, ms: 160).curve,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+            child: end && _found == null
+                ? const SizedBox.shrink()
+                : FloatingActionButton.small(
+                    heroTag: null,
+                    tooltip: tr('To the latest messages'),
+                    backgroundColor: s.surface,
+                    foregroundColor: s.onSurface,
+                    onPressed: _toEnd,
+                    child: const Icon(Icons.keyboard_arrow_down))));
+    // Der dunkle Grund einer Antwortkette und die Kette selbst, zwischen Kopfzeile und Eingabefeld.
+    List<Widget> shades(EdgeInsets edge) => [
+          Positioned.fill(top: edge.top, bottom: edge.bottom, child: IgnorePointer(child: _Shade(shaded))),
+          Positioned.fill(
+              top: edge.top,
+              bottom: edge.bottom,
+              child: IgnorePointer(
+                  ignoring: !shaded,
+                  child: AnimatedSwitcher(
+                      duration: _Shade.time, child: shaded ? _shadedChain(chain) : const SizedBox.shrink()))),
+        ];
     final page = Scaffold(
+      // Schweben die Leisten, geht der Verlauf hinter ihnen durch. Ihre Höhe kommt als Rand bei ihm an.
+      extendBody: floating,
+      extendBodyBehindAppBar: floating,
+      bottomNavigationBar: !floating
+          ? null
+          : Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+              child: _Shade(shaded, child: Column(mainAxisSize: MainAxisSize.min, children: [planned, composer]))),
       appBar: PreferredSize(
-          preferredSize: bar.preferredSize,
+          preferredSize: floating ? Size.fromHeight(bar.preferredSize.height + 10) : bar.preferredSize,
           child: Stack(fit: StackFit.passthrough, children: [
-            ExcludeSemantics(excluding: shaded, child: Swap(cover: true, child: bar)),
+            ExcludeSemantics(excluding: shaded, child: _hover(context, Swap(cover: true, child: bar))),
             Positioned.fill(
                 child: IgnorePointer(
                     ignoring: !shaded,
@@ -1370,67 +1435,63 @@ class _ChatPageState extends State<ChatPage> {
                         child: _Shade(shaded)))),
           ])),
       body: ChatBackdrop(
-        color: widget.theme.chatBackground(s, store.backgrounds[widget.rooms.first.id]),
-        pattern: widget.theme.pattern,
-        child: Column(children: [
-          Expanded(
-              child: Stack(children: [
-            Positioned.fill(child: ExcludeSemantics(excluding: shaded, child: Column(children: [
-                if (widget.rooms.length > 1) _filters(s),
+        color: background,
+        pattern: widget.theme.pattern && !widget.theme.stream,
+        child: floating
+            ? Builder(builder: (context) {
+                final bars = MediaQuery.paddingOf(context), status = MediaQuery.viewPaddingOf(context).top;
+                final several = widget.rooms.length > 1;
+                return Stack(children: [
+                  Positioned.fill(
+                      child: ExcludeSemantics(
+                          excluding: shaded, child: _messages(bars.copyWith(top: bars.top + (several ? 52 : 0))))),
+                  // Unter der Uhr des Geräts läuft der Verlauf aus, sonst wäre beides nicht zu lesen.
+                  Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      height: status + 16,
+                      child: IgnorePointer(
+                          child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      stops: const [0.5, 1],
+                                      colors: [background, background.withValues(alpha: 0)]))))),
+                  if (several)
+                    Positioned(
+                        left: 0,
+                        right: 0,
+                        top: bars.top,
+                        child: ExcludeSemantics(excluding: shaded, child: Center(
+                                heightFactor: 1,
+                                child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                                    child: Hovering(radius: 22, child: _filters(s)))))),
+                  Positioned(right: 12, bottom: bars.bottom + 8, child: ExcludeSemantics(excluding: shaded, child: toEnd)),
+                  ...shades(bars),
+                ]);
+              })
+            : Column(children: [
                 Expanded(
                     child: Stack(children: [
-                  Positioned.fill(child: _messages()),
-                  Positioned(
-                      right: 12,
-                      bottom: 12,
-                      child: ValueListenableBuilder(
-                          valueListenable: _atEnd,
-                          builder: (_, end, _) => AnimatedSwitcher(
-                              duration: Motion.of(context, Motion.bouncy, ms: 160).time,
-                              reverseDuration: const Duration(milliseconds: 160),
-                              switchInCurve: Motion.of(context, Motion.bouncy, ms: 160).curve,
-                              switchOutCurve: Curves.easeInCubic,
-                              transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
-                              child: end && _found == null
-                                  ? const SizedBox.shrink()
-                                  : FloatingActionButton.small(
-                                      heroTag: null,
-                                      tooltip: tr('To the latest messages'),
-                                      backgroundColor: s.surface,
-                                      foregroundColor: s.onSurface,
-                                      onPressed: _toEnd,
-                                      child: const Icon(Icons.keyboard_arrow_down))))),
+                  Positioned.fill(
+                      child: ExcludeSemantics(
+                          excluding: shaded,
+                          child: Column(children: [
+                            if (widget.rooms.length > 1) _filters(s),
+                            Expanded(
+                                child: Stack(children: [
+                              Positioned.fill(child: _messages()),
+                              Positioned(right: 12, bottom: 12, child: toEnd),
+                            ])),
+                            planned,
+                          ]))),
+                  ...shades(EdgeInsets.zero),
                 ])),
-                ListenableBuilder(
-                    listenable: widget.account.planned,
-                    builder: (context, _) => Unfold(child: switch (widget.account.planned.of(widget.rooms)) {
-                          [] => null,
-                          final list => _PlannedLine(list, onTap: () async {
-                              await Navigator.of(context).push(MaterialPageRoute<void>(
-                                  builder: (_) => PlannedPage(account: widget.account, rooms: widget.rooms)));
-                            }),
-                        })),
-            ]))),
-            Positioned.fill(child: IgnorePointer(child: _Shade(shaded))),
-            Positioned.fill(
-                child: IgnorePointer(
-                    ignoring: !shaded,
-                    child: AnimatedSwitcher(
-                        duration: _Shade.time, child: shaded ? _shadedChain(chain) : const SizedBox.shrink()))),
-          ])),
-          _Shade(shaded,
-              child: Composer(
-                  account: widget.account,
-                  room: _room,
-                  input: _input,
-                  focus: _focusNode,
-                  reply: _reply,
-                  edit: _edit,
-                  timeline: _timelines[_reply?.room.id],
-                  merged: widget.rooms.length > 1,
-                  onQuote: chain == null ? null : () => setState(() => _shaded = !_shaded),
-                  onDone: _done)),
-        ]),
+                _Shade(shaded, child: composer),
+              ]),
       ),
     );
     return PopScope(
@@ -1446,6 +1507,24 @@ class _ChatPageState extends State<ChatPage> {
             child: page));
   }
 
+  /// Setzt die Kopfzeile in eine schwebende Leiste, wo das Theme es so will.
+  Widget _hover(BuildContext context, Widget bar) {
+    final t = Theme.of(context);
+    if (!DesignParts.of(context).floating) return bar;
+    return SafeArea(
+        bottom: false,
+        child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
+            child: Hovering(
+                radius: 28,
+                child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    child: Theme(
+                        data: t.copyWith(appBarTheme: t.appBarTheme.copyWith(backgroundColor: t.colorScheme.surface)),
+                        child: bar)))));
+  }
+
   /// Schmale Leiste über dem Verlauf, um nur ein Netzwerk zu zeigen und darüber zu schreiben.
   Widget _filters(ColorScheme s) {
     Widget chip(String label, Widget? logo, bool on, Future<void> Function() tap) => ChoiceChip(
@@ -1456,7 +1535,7 @@ class _ChatPageState extends State<ChatPage> {
         visualDensity: VisualDensity.compact,
         labelStyle: Theme.of(context).textTheme.labelMedium,
         side: BorderSide.none,
-        backgroundColor: s.surface.withValues(alpha: 0.7),
+        backgroundColor: s.surface.withValues(alpha: DesignParts.of(context).floating ? 1 : 0.7),
         selectedColor: s.secondaryContainer,
         onSelected: (_) => _try(tap));
     return Semantics(
@@ -1464,7 +1543,9 @@ class _ChatPageState extends State<ChatPage> {
         label: tr('Show messages from'),
         child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+            padding: DesignParts.of(context).floating
+                ? const EdgeInsets.symmetric(horizontal: 6)
+                : const EdgeInsets.fromLTRB(12, 4, 12, 0),
             child: Row(spacing: 6, children: [
               chip(tr('All'), null, _only == null, () => _filter(null)),
               for (final r in widget.rooms)
@@ -1478,7 +1559,9 @@ class _ChatPageState extends State<ChatPage> {
         TextButton(onPressed: _more, child: Text(tr('Try again'))),
       ]);
 
-  Widget _messages() {
+  /// [edge] ist, was schwebende Leisten oben und unten verdecken.
+  Widget _messages([EdgeInsets edge = EdgeInsets.zero]) {
+    _scroll.covered = edge.top;
     if (_timelines.isEmpty || _finding) return const Center(child: Busy());
     final events = _events;
     // Bei einem Datum kann die Stelle unsichtbar sein, dann gilt die nächste sichtbare Nachricht.
@@ -1540,6 +1623,7 @@ class _ChatPageState extends State<ChatPage> {
         final showNetwork = newDay || older.room.id != e.room.id;
         final bookmarked = row.any((x) => marks.contains(x.eventId));
         final marked = row.any((x) => _marked.contains(x.eventId)), choosing = _marked.isNotEmpty;
+        final title = widget.theme.stream ? _titleOf(e.room) : null;
         final private = canWritePrivately(e.room, e.senderId), canReply = e.room.can('reply') && Call.of(e) == null;
         // Alles, wovon das Aussehen der Zeile abhängt.
         final from = <Object?>[
@@ -1553,7 +1637,7 @@ class _ChatPageState extends State<ChatPage> {
           timeline, day, banner, first, many, showNetwork, bookmarked, private, canReply, //
           e.room.isGroup, e.senderFromMemoryOrFallback.calcDisplayname(), _transcripts[e.eventId], _wording.contains(e.eventId),
           _translations[e.eventId], marked, choosing, hit, //
-          small.contains(e.room.id), last, widget.theme.design, widget.theme.radius, widget.theme.bubble, widget.theme.accent, language,
+          small.contains(e.room.id), last, title, widget.theme.design, widget.theme.radius, widget.theme.bubble, widget.theme.accent, language,
         ];
         // Ein Zitat hängt auch an der zitierten Nachricht, die Fundstelle an den Farben der Liste.
         final keep = !found && e.inReplyToEventId() == null;
@@ -1589,6 +1673,7 @@ class _ChatPageState extends State<ChatPage> {
                   translation: _translations[e.eventId],
                   collapsed: small.contains(e.room.id),
                   bookmarked: bookmarked,
+                  title: title,
                   onName: private ? () => _sender(e) : null,
                   onLive: _live(e) ? () => _showLive(e) : null,
                   onQuote: e.inReplyToEventId() == null ? null : () => _toQuoted(e),
@@ -1624,7 +1709,7 @@ class _ChatPageState extends State<ChatPage> {
                 scrollCacheExtent: ScrollCacheExtent.pixels(_found != null ? 20000 : _entered ? 1000 : 0),
                 slivers: [
                   SliverPadding(
-                      padding: EdgeInsets.only(bottom: below > 0 ? 8 : 0),
+                      padding: EdgeInsets.only(bottom: below > 0 ? 8 + edge.bottom : 0),
                       sliver: SliverList.builder(
                           itemCount: math.min(below, shown),
                           // Kommt eine Nachricht dazu, wandern die Zeilen mit, statt alle neu
@@ -1634,7 +1719,7 @@ class _ChatPageState extends State<ChatPage> {
                           itemBuilder: (_, i) => line(below - 1 - i))),
                   SliverPadding(
                       key: _scroll.older,
-                      padding: EdgeInsets.only(top: 8, bottom: below > 0 ? 0 : 8),
+                      padding: EdgeInsets.only(top: 8 + edge.top, bottom: below > 0 ? 0 : 8 + edge.bottom),
                       sliver: SliverList.builder(
                           itemCount: math.max(0, shown - below),
                           findChildIndexCallback: (k) =>
@@ -1836,13 +1921,15 @@ class _UnreadMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context), s = t.colorScheme;
+    final text = tr('{0} new messages', ['$count${more ? '+' : ''}']);
+    if (DesignParts.of(context).stream) return RuledLabel(text, color: s.primary, line: s.primary);
     return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: DecoratedBox(
             decoration: ShapeDecoration(color: s.surface, shape: const StadiumBorder()),
             child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                child: Text(tr('{0} new messages', ['$count${more ? '+' : ''}']),
+                child: Text(text,
                     textAlign: TextAlign.center,
                     style: t.textTheme.labelMediumStrong?.copyWith(color: s.primary)))));
   }

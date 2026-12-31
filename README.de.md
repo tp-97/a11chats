@@ -61,9 +61,15 @@ WhatsApp, Signal, Telegram, Google Messages (SMS/RCS), Messenger, Instagram, Lin
     <td><img src="docs/images/theme-expressive.webp" width="400" alt="Das Theme Material 3 Expressive in Pflaume: helle Chatliste in abgerundeten Gruppen auf getönter Seite und dunkler Chat mit sehr runden Sprechblasen"></td>
   </tr>
   <tr><td align="center" valign="top">Ruhige, neutrale Flächen und ein kräftiger Akzent.<br>Der Standard, hier in Grün</td><td align="center" valign="top">Getönte Flächen, kräftige Farben und große, runde Formen.<br>Hier in Pflaume</td></tr>
+  <tr><th>Stream</th><th>Float</th></tr>
+  <tr>
+    <td><img src="docs/images/theme-stream.webp" width="400" alt="Das Theme Stream in Aprikose: kompakte Chatliste mit eckigen Bildern und feinen Linien und ein dunkler Chat ohne Sprechblasen, Bild und Name stehen links"></td>
+    <td><img src="docs/images/theme-float.webp" width="400" alt="Das Theme Float in Lagune: Chatliste aus weißen Karten über einer schwebenden Navigation und ein dunkler Chat zwischen schwebender Kopfzeile und schwebendem Eingabefeld"></td>
+  </tr>
+  <tr><td align="center" valign="top">Keine Sprechblasen, nur Text, eckige Bilder und feine Linien.<br>Zeigt am meisten auf einmal, hier in Aprikose</td><td align="center" valign="top">Kopfzeile, Eingabefeld und Navigation schweben über dem Inhalt.<br>Jeder Chat ist eine Karte, hier in Lagune</td></tr>
 </table>
 
-Jedes Theme gibt es in Hell, Dunkel und Schwarz. Akzentfarbe, Farbe und Form der Sprechblasen, Chat-Hintergrund und Textgröße wählst du selbst, die Auswahl gilt auf allen deinen Geräten.
+Jedes Theme gibt es in Hell, Dunkel und Schwarz. Akzentfarbe, Farbe und Form der Sprechblasen (außer in Stream, dort gibt es keine), Chat-Hintergrund und Textgröße wählst du selbst, die Auswahl gilt auf allen deinen Geräten.
 
 Lust auf ein anderes Aussehen? Ein Theme ist eine einzelne Klasse, und [neue sind willkommen](CONTRIBUTING.md#adding-a-theme).
 

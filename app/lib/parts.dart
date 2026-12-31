@@ -12,18 +12,24 @@ BorderRadius groupCorners({required bool first, required bool last}) =>
 /// untereinander, abgetrennt durch [divider]. Material 3 Expressive fasst sie
 /// in einer abgerundeten Gruppe zusammen.
 List<Widget> section(BuildContext context, List<Widget> children, {Widget? divider}) {
-  final raised = DesignParts.of(context).raised;
+  final parts = DesignParts.of(context), raised = parts.raised;
   if (children.isEmpty) return const [];
   if (raised == null) return [?divider, ...children];
+  // Schwebende Chips haben die Farbe der Gruppe und wären auf ihr nicht zu sehen.
+  Widget chips(Widget child) => !parts.floating
+      ? child
+      : ChipTheme(
+          data: ChipTheme.of(context).copyWith(backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest),
+          child: child);
   return [
     Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
         // Die Gruppe schneidet außen zu. So stimmen die Ecken auch, wenn eine Zeile gerade leer ist.
         child: ClipRRect(
             borderRadius: BorderRadius.circular(22),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 2, children: [
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: parts.floating ? 0 : 2, children: [
               for (final c in children)
-                Material(color: raised, borderRadius: BorderRadius.circular(5), clipBehavior: Clip.antiAlias, child: c),
+                Material(color: raised, borderRadius: BorderRadius.circular(parts.floating ? 0 : 5), clipBehavior: Clip.antiAlias, child: chips(c)),
             ]))),
   ];
 }
@@ -47,19 +53,45 @@ class Busy extends StatelessWidget {
       DesignParts.of(context).expressive ? const LoadingIndicator() : const CircularProgressIndicator();
 }
 
-/// Farbige Fläche für einen Buchstaben oder ein Symbol: Kreis oder Blütenform.
+/// Rundung eckiger Profilbilder.
+BorderRadius squareAvatar(double size) => BorderRadius.circular(size * 0.22);
+
+/// Farbige Fläche für einen Buchstaben oder ein Symbol: Kreis, Blütenform oder abgerundetes Quadrat.
 class Emblem extends StatelessWidget {
   const Emblem({super.key, required this.size, required this.color, required this.onColor, required this.child});
   final double size;
   final Color color, onColor;
   final Widget child;
   @override
-  Widget build(BuildContext context) => !DesignParts.of(context).expressive
-      ? CircleAvatar(radius: size / 2, backgroundColor: color, foregroundColor: onColor, child: child)
-      : Container(
-          width: size,
-          height: size,
-          alignment: Alignment.center,
-          decoration: ShapeDecoration(color: color, shape: MaterialShapeBorder(shape: MaterialShapes.cookie9Sided)),
-          child: IconTheme.merge(data: IconThemeData(color: onColor), child: child));
+  Widget build(BuildContext context) {
+    final parts = DesignParts.of(context);
+    if (!parts.expressive && !parts.stream) {
+      return CircleAvatar(radius: size / 2, backgroundColor: color, foregroundColor: onColor, child: child);
+    }
+    return Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: ShapeDecoration(
+            color: color,
+            shape: parts.stream
+                ? RoundedRectangleBorder(borderRadius: squareAvatar(size))
+                : MaterialShapeBorder(shape: MaterialShapes.cookie9Sided)),
+        child: IconTheme.merge(data: IconThemeData(color: onColor), child: child));
+  }
+}
+
+/// Eine schwebende Leiste mit runden Enden.
+class Hovering extends StatelessWidget {
+  const Hovering({super.key, this.radius = 30, required this.child});
+  final double radius;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Material(
+      color: DesignParts.of(context).raised,
+      elevation: 4,
+      shadowColor: DesignParts.shadow,
+      borderRadius: BorderRadius.circular(radius),
+      clipBehavior: Clip.antiAlias,
+      child: child);
 }

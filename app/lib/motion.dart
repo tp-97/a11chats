@@ -47,10 +47,11 @@ class Motion {
 
 /// Fläche, deren Ecken und Farbe beim Ändern federnd ineinander übergehen.
 class Morph extends ImplicitlyAnimatedWidget {
-  Morph({super.key, required this.corners, required this.color, required this.child})
+  Morph({super.key, required this.corners, required this.color, this.elevation = 0, required this.child})
       : super(duration: Motion.bouncy.time, curve: Motion.bouncy.curve);
   final BorderRadius corners;
   final Color color;
+  final double elevation;
   final Widget child;
   @override
   AnimatedWidgetBaseState<Morph> createState() => _MorphState();
@@ -70,6 +71,8 @@ class _MorphState extends AnimatedWidgetBaseState<Morph> {
   Widget build(BuildContext context) => Material(
       color: _color!.transform(animation.value.clamp(0, 1)),
       borderRadius: _corners!.evaluate(animation),
+      elevation: widget.elevation,
+      shadowColor: DesignParts.shadow,
       animationDuration: Duration.zero,
       child: widget.child);
 }

@@ -2,7 +2,9 @@ import 'dart:math';
 
 import 'package:a11chats/chats/bubble.dart';
 import 'package:a11chats/chats/chat_page.dart';
+import 'package:a11chats/chats/composer.dart';
 import 'package:a11chats/core/account.dart';
+import 'package:a11chats/parts.dart';
 import 'package:a11chats/theme.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
@@ -60,13 +62,16 @@ void main() {
     }
   }
 
-  Future<void> open(WidgetTester t, {int chats = 1}) async {
+  Future<void> open(WidgetTester t, {int chats = 1, String? design}) async {
+    if (design != null) await prefs.setString('design', design);
+    final theme = ThemeSettings(prefs);
     t.view
       ..physicalSize = const Size(420, 800)
       ..devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(MaterialApp(
-        home: ChatPage(rooms: rooms.take(chats).toList(), account: account, theme: ThemeSettings(prefs))));
+        theme: design == null ? null : theme.theme(Brightness.light),
+        home: ChatPage(rooms: rooms.take(chats).toList(), account: account, theme: theme)));
     await settle(t);
   }
 
@@ -112,6 +117,35 @@ void main() {
     atEnd(t, 'm59');
     await close(t);
   });
+
+  for (final chats in [1, 2]) {
+    testWidgets('Schwebende Leisten verdecken weder Banner noch Ende ($chats Chats)', (t) async {
+      fill(rooms[0], 60, 20);
+      if (chats > 1) db.events[rooms[1].id] = [];
+      await open(t, chats: chats, design: 'float');
+      final bars = find.byType(Hovering), composer = find.byType(Composer);
+      expect(bars, findsNWidgets(chats));
+      final covered = [for (var i = 0; i < chats; i++) t.getRect(bars.at(i)).bottom].reduce(max);
+      expect(t.getRect(list), const Rect.fromLTWH(0, 0, 420, 800), reason: 'der Verlauf geht hinter den Leisten durch');
+      expect(t.getRect(banner('20')).top - covered, inInclusiveRange(0, 110));
+
+      void atComposer(String id) =>
+          expect(t.getRect(composer).top - t.getRect(bubble(id)).bottom, inInclusiveRange(0, 20), reason: '$id steht frei');
+      await t.tap(arrow);
+      await settle(t);
+      atComposer('m59');
+      await receive(t, text(rooms[0], 'neu', 70));
+      atComposer('neu');
+
+      // Ein höheres Feld und die Tastatur schieben den Verlauf mit nach oben.
+      await t.enterText(find.descendant(of: composer, matching: find.byType(TextField)), 'eins\nzwei\ndrei');
+      t.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await settle(t);
+      expect(t.getRect(composer).bottom, 500);
+      atComposer('neu');
+      await close(t);
+    });
+  }
 
   testWidgets('Ohne Ungelesenes am Ende und ohne Banner', (t) async {
     fill(rooms[0], 60, 0);

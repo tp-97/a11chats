@@ -45,7 +45,7 @@ If you change the server, run `scripts/test-server.py` as well. It needs Docker 
 
 Themes live in [`app/lib/designs.dart`](app/lib/designs.dart). The app picks up everything else from there, including the preview in the settings.
 
-1. Write a class that extends `Design`. It sets the name, the `ThemeData` for light, dark and black, the bubble radius and the colors of the bubbles and the chat background. `Classic` is the simplest example, `Expressive` also changes shapes and lists.
+1. Write a class that extends `Design`. It sets the name, the `ThemeData` for light, dark and black, the bubble radius and the colors of the bubbles and the chat background. `Classic` is the simplest example, `Expressive` also changes shapes and lists. `Stream` and `Float` change the layout too, through the switches in `DesignParts`.
 2. Derive the colors from the accent color you are given, so that every accent works.
 3. Add the class to `designs`. The key is stored in the users' settings, so it can't change later.
 4. Run `flutter test test/theme_test.dart`. It checks the contrast of text and buttons with every accent color in light, dark and black.

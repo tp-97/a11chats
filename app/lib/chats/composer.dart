@@ -25,6 +25,7 @@ import '../core/place.dart' show Point;
 import '../core/schedule.dart';
 import '../core/sticker.dart';
 import '../motion.dart';
+import '../parts.dart';
 import '../sheet.dart';
 import '../snippets_page.dart';
 import 'avatar.dart';
@@ -669,6 +670,7 @@ class _ComposerState extends State<Composer> with WidgetsBindingObserver {
     }
     final quote = widget.edit ?? widget.reply;
     final size = Motion.of(context, Motion.calm, ms: 160);
+    final parts = DesignParts.of(context);
     final hasText = widget.input.text.trim().isNotEmpty;
     final recording = _recorder != null;
     final plan = hasText && !recording && widget.edit == null ? _plan : null;
@@ -680,8 +682,8 @@ class _ComposerState extends State<Composer> with WidgetsBindingObserver {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-        child: Column(children: [
+        padding: parts.floating ? const EdgeInsets.fromLTRB(12, 4, 12, 12) : const EdgeInsets.fromLTRB(8, 4, 8, 8),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
           Unfold(
               child: _uploading
                   ? const Padding(
@@ -693,7 +695,11 @@ class _ComposerState extends State<Composer> with WidgetsBindingObserver {
             Expanded(
                 child: Material(
                     color: s.surface,
-                    borderRadius: BorderRadius.circular(26),
+                    elevation: parts.floating ? 4 : 0,
+                    shadowColor: DesignParts.shadow,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(parts.stream ? 8 : 26),
+                        side: parts.stream ? BorderSide(color: s.outline) : BorderSide.none),
                     clipBehavior: Clip.antiAlias,
                     child: Column(children: [
                       AnimatedSize(

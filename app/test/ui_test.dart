@@ -1429,6 +1429,28 @@ void main() {
     await close(t);
   });
 
+  testWidgets('In Stream stehen alle links, Name und Bild nur am Anfang einer Folge', (t) async {
+    await prefs.setString('design', 'stream');
+    final theme = ThemeSettings(prefs);
+    await t.pumpWidget(MaterialApp(
+        theme: theme.theme(Brightness.light), home: ChatPage(rooms: [rooms[0]], account: account, theme: theme)));
+    await settle(t);
+    double left(String text) => t.getRect(find.textContaining(text, findRichText: true).first).left;
+    expect({left('Erste 0'), left('Zweite 0'), left('Von mir 0'), left('You'), left('Anna Lena')}, hasLength(1));
+    expect(find.descendant(of: find.byType(MessageBubble), matching: find.text('Anna Lena')), findsOneWidget);
+    expect(find.descendant(of: find.byType(MessageBubble), matching: find.byType(A11Avatar)), findsNWidgets(2));
+    // Neben dem Namen steht die Uhrzeit einmal. Sonst hält sie im Text noch einmal unsichtbar den Platz frei.
+    for (final (id, count) in [(r'$0-a', 1), (r'$0-b', 2), (r'$0-own', 1)]) {
+      expect(find.descendant(of: bubble(id), matching: find.textContaining('12:0')), findsNWidgets(count), reason: id);
+    }
+    // Auch neben dem kurzen Text öffnet langes Drücken das Menü.
+    final row = t.getRect(bubble(r'$0-b'));
+    await t.longPressAt(row.centerRight - const Offset(120, 0));
+    await settle(t);
+    expect(find.text('Select several'), findsOneWidget);
+    await close(t);
+  });
+
   testWidgets('Ein Tipp auf das Zitat springt zur zitierten Nachricht, eine angefangene Antwort bleibt', (t) async {
     final r = rooms[0];
     Event answer(String id, String to, int minute) => Event.fromJson({

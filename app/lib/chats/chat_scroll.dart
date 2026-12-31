@@ -19,6 +19,9 @@ class ChatScroll extends ScrollController {
   /// So viel bleibt von der letzten gelesenen Nachricht zu sehen.
   static const _context = 48.0;
 
+  /// So viel verdeckt eine schwebende Kopfzeile oben vom Verlauf.
+  double covered = 0;
+
   double get fromEnd => position.pixels - position.minScrollExtent;
 
   @override
@@ -39,7 +42,7 @@ class _ChatPosition extends ScrollPositionWithSingleContext {
       max = math.max(minScrollExtent, math.min(0, (part?.geometry?.scrollExtent ?? 0) - viewportDimension));
     }
     if (_scroll.opening) {
-      final to = (ChatScroll._context - viewportDimension).clamp(minScrollExtent, max);
+      final to = (ChatScroll._context + _scroll.covered - viewportDimension).clamp(minScrollExtent, max);
       if ((to - pixels).abs() > precisionErrorTolerance) {
         correctPixels(to);
         return false;

@@ -20,6 +20,8 @@ const accents = <String, Color>{
   'Apricot': Color(0xFFC65A25),
   'Mustard': Color(0xFF96690A),
   'Graphite': Color(0xFF56606B),
+  'Paper': Color(0xFF8A5A2B),
+  'Contrast': Colors.black,
 };
 
 /// Farbe der eigenen Sprechblasen: hell und dunkel.
@@ -30,6 +32,8 @@ const bubbleColors = <String, (Color, Color)?>{
   'Peach': (Color(0xFFFBE0D2), Color(0xFF5B3322)),
   'Lilac': (Color(0xFFE9DEF7), Color(0xFF432F5E)),
   'Sand': (Color(0xFFF1E7CB), Color(0xFF4C4120)),
+  'Paper': (Color(0xFFEBDDC0), Color(0xFF3A3024)),
+  'Contrast': (Color(0xFFDEDEDE), Color(0xFF383838)),
 };
 
 /// Chat-Hintergründe: hell und dunkel.
@@ -41,6 +45,7 @@ const backgrounds = <String, (Color, Color)?>{
   'Sky': (Color(0xFFE2ECF5), Color(0xFF0F1822)),
   'Rosé': (Color(0xFFF6E7E7), Color(0xFF1D1315)),
   'White': (Color(0xFFFFFFFF), Color(0xFF000000)),
+  'Paper': (Color(0xFFEEE4D0), Color(0xFF15110C)),
 };
 
 /// Darstellung, auf allen Geräten gleich. Lokal gespeichert, damit sie schon
@@ -170,6 +175,9 @@ class ThemeSettings extends ChangeNotifier {
 
   /// Siehe [Design.joined].
   bool get joined => _design.joined;
+
+  /// Siehe [DesignParts.stream]. Dort gibt es keine Blasen, die man einstellen könnte.
+  bool get stream => _design.stream;
 
   Color ownBubble(ColorScheme s) => switch (bubbleColors[bubble]) {
         final c? => s.brightness == Brightness.dark ? c.$2 : c.$1,
