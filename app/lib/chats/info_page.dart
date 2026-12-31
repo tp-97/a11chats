@@ -20,6 +20,7 @@ import 'avatar.dart';
 import 'avatar_preview.dart';
 import 'bookmarks_page.dart';
 import 'chat_actions.dart';
+import 'chats_page.dart' show groupPeople;
 import 'search_view.dart';
 
 const problemUrl = 'https://github.com/$repo/issues/new';
@@ -150,10 +151,46 @@ class _InfoPageState extends State<InfoPage> {
     }
   }
 
+  /// Alle Chats der Person, auch gerade erst auf dieser Seite dazugekommene.
+  /// Vorn steht der dieser Seite, auch wenn inzwischen ein anderer eine neuere Nachricht hat.
+  List<Room> get _person => [
+        _room,
+        for (final r in groupPeople([_room], _room.client.rooms, widget.account.store.personOf).first)
+          if (r.id != _room.id) r,
+      ];
+
+  /// Wählt, welches Netzwerk Name und Bild der zusammengefassten Chats bestimmt.
+  Future<void> _pickMain() async {
+    final store = widget.account.store, person = _person;
+    final now = person.where((r) => store.main.contains(r.id)).firstOrNull;
+    final pick = await showDialog<({Room? room})>(
+        context: context,
+        builder: (c) => SimpleDialog(title: Text(tr('Main network')), children: [
+              Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                  child: Text(tr('Its name and picture are shown for the merged chats. This doesn\'t change where your messages are sent.'))),
+              ListTile(
+                  leading: const Icon(Icons.schedule),
+                  title: Text(tr('Automatic')),
+                  subtitle: Text(tr('The network with the latest message')),
+                  trailing: now == null ? Icon(Icons.check, semanticLabel: tr('selected')) : null,
+                  onTap: () => Navigator.pop(c, (room: null))),
+              for (final r in person)
+                ListTile(
+                    leading: A11Avatar(client: r.client, name: r.title, uri: r.avatar, network: r.network, size: 40),
+                    title: Text(r.networkName ?? r.title),
+                    subtitle: r.networkName == null ? null : Text(r.title),
+                    trailing: r.id == now?.id ? Icon(Icons.check, semanticLabel: tr('selected')) : null,
+                    onTap: () => Navigator.pop(c, (room: r))),
+            ]));
+    if (pick == null || pick.room?.id == now?.id) return;
+    await _try(() => store.setMain((pick.room ?? _room).id, on: pick.room != null));
+  }
+
   Future<void> _pin() => _try(() async {
-        final uri = _room.avatar;
-        final picture = uri == null ? null : await loadAvatar(_room.client, uri);
-        if (!await Device.instance.pinChat(_room.id, _room.title, picture) && mounted) {
+        final main = widget.account.store.mainOf(_room), uri = main.avatar;
+        final picture = uri == null ? null : await loadAvatar(main.client, uri);
+        if (!await Device.instance.pinChat(_room.id, main.title, picture) && mounted) {
           _say(tr('Your home screen doesn\'t allow this.'));
         }
       });
@@ -166,6 +203,7 @@ class _InfoPageState extends State<InfoPage> {
     final s = t.colorScheme;
     final r = _room;
     final store = widget.account.store;
+    final main = store.mainOf(r), person = _person;
     final net = r.network;
     final group = r.isGroup;
     final phone = widget.contact?.phone ?? widget.contact?.username;
@@ -216,19 +254,19 @@ class _InfoPageState extends State<InfoPage> {
           constraints: const BoxConstraints(maxWidth: 640),
           child: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
             const SizedBox(height: 12),
-            Center(child: ZoomableAvatar(client: r.client, name: r.title, uri: r.avatar, network: net, size: 104)),
+            Center(child: ZoomableAvatar(client: main.client, name: main.title, uri: main.avatar, network: main.network, size: 104)),
             const SizedBox(height: 14),
             Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Column(children: [
-                  Text(r.title,
+                  Text(main.title,
                       textAlign: TextAlign.center, style: t.textTheme.headlineMediumEmphasized ?? t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
                   if (group)
                     Text(tr('{0} members', [r.summary.mJoinedMemberCount ?? 0]), style: t.textTheme.bodyLarge)
-                  else if (phone != null && phone != r.title)
+                  else if (phone != null && phone != main.title)
                     SelectableText(phone, style: t.textTheme.bodyLarge),
-                  Text([r.networkName, status].nonNulls.join(', '),
+                  Text([...{for (final x in store.mainFirst(person)) ?x.networkName}, status].join(', '),
                       textAlign: TextAlign.center,
                       style: t.textTheme.bodyMedium?.copyWith(color: s.onSurfaceVariant)),
                 ])),
@@ -240,7 +278,7 @@ class _InfoPageState extends State<InfoPage> {
                     button(net.calls ? Icons.call_outlined : Icons.open_in_new,
                         net.calls ? tr('Call') : tr('Open'), () => widget.onCall(video: false)),
                   if (!group && (net?.video ?? false)) button(Icons.videocam_outlined, tr('Video'), () => widget.onCall(video: true)),
-                  button(Icons.search, tr('Search'), () => _jump(SearchPage(history: widget.account.history, rooms: widget.rooms))),
+                  button(Icons.search, tr('Search'), () => _jump(SearchPage(history: widget.account.history, rooms: widget.rooms, title: main.title))),
                   if (!group)
                     button(r.muted ? Icons.notifications_off_outlined : Icons.notifications_outlined,
                         r.muted ? tr('Unmute') : tr('Mute'), () => _try(() => toggleMute(r)))
@@ -256,7 +294,7 @@ class _InfoPageState extends State<InfoPage> {
                         .push(MaterialPageRoute<void>(builder: (_) => MembersPage(room: r, account: widget.account, theme: widget.theme))),
                     sub: '${r.summary.mJoinedMemberCount ?? 0}'),
               row(Icons.photo_library_outlined, tr('Media, files and links'),
-                  () => _jump(SearchPage(history: widget.account.history, rooms: widget.rooms, kind: Kind.media))),
+                  () => _jump(SearchPage(history: widget.account.history, rooms: widget.rooms, title: main.title, kind: Kind.media))),
               row(Icons.bookmark_outline, tr('Bookmarks'),
                   () => _jump(BookmarksPage(account: widget.account, rooms: widget.rooms)), sub: '$marks'),
               row(Icons.sell_outlined, tr('Labels'), () => _try(() => editLabels(context, r)), sub: r.labels.join(', ')),
@@ -291,6 +329,9 @@ class _InfoPageState extends State<InfoPage> {
               if (Device.android) row(Icons.add_to_home_screen, tr('Add to home screen'), _pin),
               if (r.isDirectChat)
                 row(Icons.merge, tr('Merge with another chat'), () => _try(() => mergeChat(context, widget.account, r))),
+              if (person.length > 1)
+                row(Icons.star_outline, tr('Main network'), _pickMain,
+                    sub: store.main.contains(main.id) ? main.networkName ?? main.title : tr('Automatic')),
               if (store.personOf(r.id).length > 1)
                 row(Icons.call_split, tr('Split merged chats'), () => _try(() => store.splitPerson(r.id))),
             ], divider: gap),

@@ -75,6 +75,7 @@ class SearchView extends StatefulWidget {
       this.chats = const [],
       required this.rooms,
       this.single = false,
+      this.mainOf,
       required this.onOpen});
   final History history;
   final String query;
@@ -88,6 +89,9 @@ class SearchView extends StatefulWidget {
 
   /// In nur einem Chat steht statt des Chatnamens, wer geschrieben hat.
   final bool single;
+
+  /// Der Chat, dessen Name und Bild für zusammengefasste Chats stehen.
+  final Room Function(Room)? mainOf;
   final ValueChanged<Event> onOpen;
   @override
   State<SearchView> createState() => _SearchViewState();
@@ -170,11 +174,12 @@ class _SearchViewState extends State<SearchView> {
 
   Widget _tile(Hit hit, String query, TextTheme t) {
     final e = hit.event;
-    final name = widget.single ? e.senderLabel : e.room.title;
+    final main = widget.mainOf?.call(e.room) ?? e.room;
+    final name = widget.single ? e.senderLabel : main.title;
     return ListTile(
         leading: widget.single
             ? null
-            : A11Avatar(client: widget.history.client, name: name, uri: e.room.avatar, network: e.room.network, size: 42),
+            : A11Avatar(client: widget.history.client, name: name, uri: main.avatar, network: e.room.network, size: 42),
         title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(_snippet(e, query), maxLines: 2, overflow: TextOverflow.ellipsis),
         trailing: Text(listTime(e.originServerTs), style: t.bodySmall),
@@ -238,9 +243,12 @@ class _SearchViewState extends State<SearchView> {
 
 /// Suche innerhalb eines Chats oder aller Chats einer Person. Liefert die gewählte Nachricht.
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key, required this.history, required this.rooms, this.kind = Kind.any});
+  const SearchPage({super.key, required this.history, required this.rooms, required this.title, this.kind = Kind.any});
   final History history;
   final List<Room> rooms;
+
+  /// Name des Chats oder der Person.
+  final String title;
   final Kind kind;
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -268,7 +276,7 @@ class _SearchPageState extends State<SearchPage> {
               autofocus: widget.kind == Kind.any,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                  border: InputBorder.none, hintText: tr('Search in {0}', [widget.rooms.first.title])))),
+                  border: InputBorder.none, hintText: tr('Search in {0}', [widget.title])))),
       body: SafeArea(
           child: Column(children: [
         SizedBox(

@@ -83,16 +83,18 @@ class _MergePageState extends State<MergePage> {
     final ids = {for (final p in _store.people) ...p};
     final shown = [for (final r in _client.rooms) if (r.membership == Membership.join && ids.contains(r.id)) r];
     return groupPeople(shown, _client.rooms, _store.personOf).where((p) => p.length > 1).toList()
-      ..sort((a, b) => a.first.title.toLowerCase().compareTo(b.first.title.toLowerCase()));
+      ..sort((a, b) => _title(a).toLowerCase().compareTo(_title(b).toLowerCase()));
   }
 
+  String _title(List<Room> person) => _store.mainOf(person.first).title;
+
   Widget _row(List<Room> person, {String? phone, Widget? trailing}) {
-    final r = person.first;
+    final r = _store.mainOf(person.first);
     return ListTile(
         leading: A11Avatar(client: _client, name: r.title, uri: r.avatar, network: r.network, size: 42),
         title: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text([
-          ...{for (final x in person) ?x.networkName},
+          ...{for (final x in _store.mainFirst(person)) ?x.networkName},
           if (phone != null && normalPhone(r.title) != phone) phone,
         ].join(', ')),
         trailing: trailing,
@@ -137,7 +139,7 @@ class _MergePageState extends State<MergePage> {
                 trailing: !choose
                     ? null
                     : Checkbox(
-                        semanticLabel: tr('Select {0}', [rooms.first.title]),
+                        semanticLabel: tr('Select {0}', [_title(rooms)]),
                         value: !_off.contains(rooms.first.id),
                         onChanged: (on) =>
                             setState(() => on! ? _off.remove(rooms.first.id) : _off.add(rooms.first.id)))),

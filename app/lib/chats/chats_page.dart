@@ -338,12 +338,12 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
 
   /// Ein Tipp aufs Profilbild zeigt es größer, mit dem Wichtigsten zum Chat.
   Future<void> _preview(List<Room> person) {
-    final r = person.first;
+    final r = person.first, main = widget.account.store.mainOf(r);
     return showPreview(context,
         account: widget.account,
         theme: widget.theme,
-        name: r.title,
-        avatar: r.avatar,
+        name: main.title,
+        avatar: main.avatar,
         network: r.network,
         rooms: person,
         contact: r.isDirectChat ? widget.account.contacts.forRoom(r) : Future.value(),
@@ -553,6 +553,7 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
                     ? FadeTransition(opacity: fade, child: SearchView(
                         scope: _on.join(' '),
                         history: widget.account.history,
+                        mainOf: widget.account.store.mainOf,
                         query: query,
                         kind: _kind,
                         range: _range,
@@ -590,7 +591,7 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
   Key _tileKey(Room r) => ValueKey('${r.id}${r.archived}');
 
   Widget _tile(List<Room> person, bool wide, bool top, bool bottom) {
-    final r = person.first;
+    final r = person.first, main = widget.account.store.mainOf(r);
     final t = Theme.of(context);
     final s = t.colorScheme;
     final last = r.lastEvent;
@@ -650,12 +651,16 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
             : TappableAvatar(
                 // Während einer Auswahl zählt der Tipp für die ganze Zeile.
                 onTap: choosing ? null : () => _preview(person),
-                label: tr('Preview of {0}', [r.title]),
+                label: tr('Preview of {0}', [main.title]),
                 child: A11Avatar(
-                    client: _client, name: r.title, uri: r.avatar, network: r.network, size: widget.theme.dense ? 42 : 52)),
+                    client: _client,
+                    name: main.title,
+                    uri: main.avatar,
+                    network: main.network,
+                    size: widget.theme.dense ? 42 : 52)),
         title: Row(spacing: 6, children: [
           Flexible(
-              child: Text(r.title,
+              child: Text(main.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontWeight: unread ? FontWeight.w700 : FontWeight.w500))),

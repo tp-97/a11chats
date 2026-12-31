@@ -219,6 +219,41 @@ class Store extends ChangeNotifier {
           if (!p.contains(room)) p,
       ]);
 
+  /// Chats, die der Nutzer als Hauptnetzwerk ihrer Person gewählt hat.
+  Set<String> get main => _rooms('main');
+
+  /// Macht [room] zum Hauptnetzwerk seiner Person. Ohne [on] gibt es für sie keines mehr.
+  Future<void> setMain(String room, {bool on = true}) => _set('main', () {
+        final person = personOf(room);
+        return [
+          for (final m in main)
+            if (!person.contains(m)) m,
+          if (on) room,
+        ];
+      });
+
+  /// Der Chat, dessen Name, Bild und Netzwerk für die Person hinter [r] stehen. Ohne gewähltes
+  /// Hauptnetzwerk ist das [r] selbst. Wohin geschrieben wird, hängt nicht davon ab.
+  Room mainOf(Room r) {
+    final chosen = main;
+    if (chosen.isEmpty) return r;
+    for (final id in personOf(r.id)) {
+      if (!chosen.contains(id)) continue;
+      if (_client.getRoomById(RoomId(id)) case final m? when m.membership == Membership.join) return m;
+    }
+    return r;
+  }
+
+  /// Chats einer Person fürs Anzeigen, das Hauptnetzwerk zuerst.
+  List<Room> mainFirst(List<Room> rooms) {
+    if (rooms.length < 2) return rooms;
+    final id = mainOf(rooms.first).id;
+    return [
+      for (final r in rooms) if (r.id == id) r,
+      for (final r in rooms) if (r.id != id) r,
+    ];
+  }
+
   /// Chats, die der Nutzer als Vorschlag zum Zusammenfassen abgelehnt hat.
   List<List<String>> get notSame => _list('notSame', (x) => (x as List).cast<String>());
   Future<void> setNotSame(List<String> rooms, bool on) => _set('notSame', () => [

@@ -92,6 +92,8 @@ void main() {
     final merged = topChats(rooms, u, (id) => both.contains(id) ? both : [id]);
     expect(ids(merged), ['e', 'b', 'c']);
     expect(shareNames(merged).first, 'Anna');
+    expect(shareNames(merged, (r) => r == rooms[4] ? rooms[1] : r), ['Bernd (Signal)', 'Bernd (Signal)', 'Clara'],
+        reason: 'heißt wie im Hauptnetzwerk');
     expect(topChats(rooms, u, (id) => [id], limit: 2), hasLength(2));
   });
 
