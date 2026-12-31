@@ -90,13 +90,16 @@ List<List<Room>> groupPeople(List<Room> shown, Iterable<Room> all, List<String> 
 
 class ChatsPage extends StatefulWidget {
   const ChatsPage(
-      {super.key, required this.account, required this.theme, required this.onOpenNetworks, this.active = true});
+      {super.key, required this.account, required this.theme, required this.onOpenNetworks, this.active = true, this.menu});
   final AccountService account;
   final ThemeSettings theme;
   final VoidCallback onOpenNetworks;
 
   /// Liegt gerade kein anderer Tab darüber? Nur dann gelten die Tastenkürzel.
   final bool active;
+
+  /// Steht neben der Suche, wenn es unten keine Leiste gibt.
+  final Widget? menu;
   @override
   State<ChatsPage> createState() => _ChatsPageState();
 }
@@ -507,8 +510,8 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
       body: Focus(autofocus: true, child: SafeArea(bottom: false, child: Column(children: [
         Swap(
             child: _marked.isNotEmpty ? _markBar() : Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                child: TextField(
+                padding: EdgeInsets.fromLTRB(16, 10, widget.menu == null ? 16 : 0, 8),
+                child: Row(spacing: 4, children: [Expanded(child: TextField(
                     controller: _search,
                     focusNode: _searchFocus,
                     onChanged: (_) => setState(() {}),
@@ -527,7 +530,7 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
                                     icon: const Icon(Icons.close),
                                     onPressed: () => setState(_search.clear))),
                         fillColor: DesignParts.of(context).raised ?? t.colorScheme.surfaceContainerHigh,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: BorderSide.none))))),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: BorderSide.none)))), ?widget.menu]))),
         const UpdateLine(),
         ReloadLine(sending: () => widget.account.outbox.busy),
         _ImportLine(widget.account.imports, onTap: widget.onOpenNetworks),
