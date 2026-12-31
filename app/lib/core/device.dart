@@ -93,6 +93,12 @@ class Device {
   Stream<String> get opened => _opened.stream;
   void openChat(String room) => _opened.add(room);
 
+  final _chats = StreamController<void>.broadcast();
+
+  /// Zurück zur Chatliste, egal was gerade darüber liegt.
+  Stream<void> get chats => _chats.stream;
+  void showChats() => _chats.add(null);
+
   /// So nennt Android die Seite „Netzwerke“, wenn eine Meldung dazu angetippt wurde.
   static const _networksPage = 'a11:networks';
   final _networks = StreamController<void>.broadcast();

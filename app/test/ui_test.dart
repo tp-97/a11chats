@@ -535,6 +535,54 @@ void main() {
     await close(t);
   });
 
+  for (final wide in [false, true]) {
+    testWidgets('Weiterleiten an einen Chat öffnet ihn, ${wide ? 'breit' : 'schmal'}', (t) async {
+      await list(t, wide: wide);
+      await t.tap(find.text('Familie'));
+      await settle(t);
+      await t.longPress(words(r'$0-a'));
+      await settle(t);
+      await t.tap(find.text('Forward'));
+      await settle(t);
+      await t.tap(find.descendant(of: find.byType(ForwardPage), matching: find.text('Arbeit')));
+      await settle(t);
+      await t.tap(find.text('Send to 1'));
+      await settle(t);
+      await settle(t);
+      expect([for (final m in rooms[1].sent) m['body']], ['Erste 0']);
+      expect(t.widget<ChatPage>(find.byType(ChatPage)).rooms.single.id, rooms[1].id);
+      if (!wide) {
+        await t.binding.handlePopRoute();
+        await settle(t);
+        expect(find.byType(ChatPage), findsNothing, reason: 'zurück geht es zur Liste, nicht in den alten Chat');
+      }
+      await close(t);
+    });
+  }
+
+  testWidgets('Weiterleiten an mehrere führt zur Chatliste', (t) async {
+    final opened = <String>[];
+    var lists = 0;
+    final subs = [Device.instance.opened.listen(opened.add), Device.instance.chats.listen((_) => lists++)];
+    await chat(t);
+    await t.longPress(words(r'$0-a'));
+    await settle(t);
+    await t.tap(find.text('Forward'));
+    await settle(t);
+    await t.tap(find.text('Arbeit'));
+    await t.tap(find.text('Verein'));
+    await settle(t);
+    await t.tap(find.text('Send to 2'));
+    await settle(t);
+    expect([for (final r in rooms.skip(1)) r.sent.single['body']], ['Erste 0', 'Erste 0']);
+    expect((opened.length, lists), (0, 1));
+    expect(find.text('Forwarded.'), findsOneWidget);
+    for (final s in subs) {
+      s.cancel().ignore();
+    }
+    await close(t);
+  });
+
   testWidgets('Mehrere Chats: auswählen und archivieren', (t) async {
     await list(t);
     await t.longPress(find.text('Familie'));

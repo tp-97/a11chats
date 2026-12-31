@@ -61,6 +61,17 @@ void main() {
       await t.pump();
       expect(tab(), 0, reason: 'hinter einem Chat aus einer Benachrichtigung liegt die Chatliste');
 
+      await t.tap(find.byIcon(Icons.tune_outlined).last);
+      await t.pump();
+      final nav = t.state<NavigatorState>(find.byType(Navigator).first);
+      nav.push(MaterialPageRoute<void>(builder: (_) => const Text('Chat'))).ignore();
+      nav.push(MaterialPageRoute<void>(builder: (_) => const Text('Bild'))).ignore();
+      await t.pump(const Duration(seconds: 1));
+      Device.instance.showChats();
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect((tab(), nav.canPop()), (0, false), reason: 'nach dem Weiterleiten an mehrere liegt nichts mehr über der Liste');
+
       await t.binding.handlePopRoute();
       expect(left, 1);
 

@@ -36,11 +36,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     _incoming = [
       Device.instance.opened.listen((_) => _show(0)),
       Device.instance.shared.listen((_) => _show(0)),
-      Device.instance.networks.listen((_) {
-        if (!mounted) return;
-        Navigator.of(context).popUntil((r) => r.isFirst);
-        _show(1);
-      }),
+      Device.instance.chats.listen((_) => _backTo(0)),
+      Device.instance.networks.listen((_) => _backTo(1)),
     ];
     _prepare();
     Updates.instance.start();
@@ -88,6 +85,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       mounted &&
       const {null, AppLifecycleState.resumed}.contains(WidgetsBinding.instance.lifecycleState) &&
       !await Device.instance.metered();
+
+  /// Schließt alles, was über den Tabs liegt.
+  void _backTo(int tab) {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    _show(tab);
+  }
 
   void _show(int tab) => mounted && tab != _tab ? setState(() => _tab = tab) : null;
 

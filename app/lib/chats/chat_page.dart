@@ -914,21 +914,31 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _forward(Event e) => _forwardAll([e]);
 
+  /// Danach geht es bei einem Empfänger in dessen Chat, bei mehreren zur Chatliste.
   Future<void> _forwardAll(List<Event> chosen) async {
     final all = [for (final e in chosen) _display(e)];
     final types = {for (final d in all) if (!forwardsText(d)) d.messageType};
     final rooms = await Navigator.of(context).push<List<Room>>(
         MaterialPageRoute(builder: (_) => ForwardPage(client: widget.account.client, types: types)));
-    if (rooms == null) return;
-    if (mounted) setState(_marked.clear);
-    await _try(() async {
+    if (rooms == null || !mounted) return;
+    setState(_marked.clear);
+    // Diese Seite ist beim Senden schon zu, Meldungen erscheinen dort, wo man dann ist.
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String text) => messenger.mounted ? messenger.showSnackBar(SnackBar(content: Text(text))) : null;
+    final single = rooms.length == 1;
+    single ? Device.instance.openChat(rooms.single.id) : Device.instance.showChats();
+    try {
       for (final r in rooms) {
         for (final d in all) {
           await forwardTo(d, r);
         }
       }
-      _say(tr('Forwarded.'));
-    });
+      // Im geöffneten Chat ist die Nachricht selbst zu sehen.
+      if (!single) say(tr('Forwarded.'));
+    } catch (e, s) {
+      Logs().e('Forwarding failed', e, s);
+      say(e is ApiException ? e.message : tr('That didn\'t work. Please try again.'));
+    }
   }
 
   /// Das bearbeitete Bild geht als neues Foto in denselben Chat.
