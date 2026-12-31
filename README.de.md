@@ -22,13 +22,14 @@ WhatsApp, Signal, Telegram, Google Messages (SMS/RCS), Messenger, Instagram, Lin
 **Ein Posteingang**
 - Chats aus allen Netzwerken in einer Liste, mit kombinierbaren Filtern, Labels, Archiv, Anpinnen, Stummschalten und Zurückstellen
 - Mehrere Konten je Netzwerk, etwa eine private und eine berufliche Nummer. Jedes Konto behält seine eigenen Chats
-- Chats derselben Person über Netzwerke hinweg zusammenfassen, mit Vorschlägen, und beim Antworten das Netzwerk wählen
+- Chats derselben Person über Netzwerke hinweg zusammenfassen, mit Vorschlägen. Du wählst, über welches Netzwerk du antwortest und welches Name und Bild vorgibt
 - Suche in allen Nachrichten, auch mit Tippfehlern, nach Zeitraum oder nur in Fotos, Dateien und Links. Der Suchindex liegt verschlüsselt auf dem Gerät
+- Chats öffnen sich bei der ersten ungelesenen Nachricht, und beim Lesen verrutscht nichts
 - Mehrere Chats auf einmal auswählen, im Browser auch Tastenkürzel und Rechtsklick
 - Hinweis, wenn ein Netzwerk getrennt ist oder das Backup ausbleibt
 
 **Alles, was ein Messenger können soll**
-- Antworten samt der ganzen Antwortkette, Reaktionen, Bearbeiten, Löschen, Medien, Sprachnachrichten, Sticker, GIFs und Umfragen, soweit das jeweilige Netzwerk es erlaubt
+- Antworten samt der ganzen Antwortkette, Reaktionen mit jedem Emoji, Bearbeiten, Löschen, Medien, Sprachnachrichten, Sticker, GIFs und Umfragen, soweit das jeweilige Netzwerk es erlaubt
 - Videos und GIFs direkt in der App abspielen
 - Fotos und Videos direkt im Chat aufnehmen, vor dem Senden zuschneiden, bemalen, mit Text versehen und beschriften
 - @-Erwähnungen in Gruppen, Benachrichtigungen auf Wunsch nur bei Erwähnung
@@ -69,7 +70,7 @@ WhatsApp, Signal, Telegram, Google Messages (SMS/RCS), Messenger, Instagram, Lin
   <tr><td align="center" valign="top">Keine Sprechblasen, nur Text, eckige Bilder und feine Linien.<br>Zeigt am meisten auf einmal, hier in Aprikose</td><td align="center" valign="top">Kopfzeile, Eingabefeld und Navigation schweben über dem Inhalt.<br>Jeder Chat ist eine Karte, hier in Lagune</td></tr>
 </table>
 
-Jedes Theme gibt es in Hell, Dunkel und Schwarz. Akzentfarbe, Farbe und Form der Sprechblasen (außer in Stream, dort gibt es keine), Chat-Hintergrund und Textgröße wählst du selbst, die Auswahl gilt auf allen deinen Geräten.
+Jedes Theme gibt es in Hell, Dunkel und Schwarz. Akzentfarbe, Farbe und Form der Sprechblasen (außer in Stream, dort gibt es keine), Chat-Hintergrund und Textgröße wählst du selbst, die Auswahl gilt auf allen deinen Geräten. Am Handy kann ein Menü oben rechts die Leiste unten ersetzen.
 
 Lust auf ein anderes Aussehen? Ein Theme ist eine einzelne Klasse, und [neue sind willkommen](CONTRIBUTING.md#adding-a-theme).
 

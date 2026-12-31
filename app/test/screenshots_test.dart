@@ -266,7 +266,7 @@ void _fill(_Client client, _Database db) {
     ('Mia Keller', '18:31', photo('It did! This is the view from the porch')),
     ('Mia Keller', '18:32', react('mia-si-0', '🙌')),
     ('me', '18:33', react('mia-si-1', '😍')),
-    ('me', '18:35', 'Wow. I\'ll bring the good coffee ☕'),
+    ('me', '18:35', 'Wow. I\'ll bring coffee ☕'),
     ('Mia Keller', '19:38', voice(23)),
     ('Mia Keller', '19:40', 'Train leaves at 8:12, platform 4 🚆'),
   ], id: 'mia-si', picture: 'fox', unread: 2, pinned: true, readUpTo: '4');
@@ -307,7 +307,7 @@ void _fill(_Client client, _Database db) {
       'body': 'I\'ll make sandwiches for everyone',
     })),
     ('Anton', '19:26', react('hike-11', '🥪')),
-  ], id: 'hike', picture: 'mountain', members: ['Anton', 'Priya', 'Lukas'], unread: 3, labels: ['Friends']);
+  ], id: 'hike', picture: 'mountain', members: ['Anton', 'Priya', 'Lukas'], unread: 2, labels: ['Friends']);
 
   room('Dad', 'gmessages', [('Dad', '18:12', 'Call me when you\'re home, no rush')], unread: 1, labels: ['Family']);
   room('Studio Lumen', 'instagram', [('Studio Lumen', '17:30', 'Your print is ready for pickup 🖼️')], picture: 'lamp');

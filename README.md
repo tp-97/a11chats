@@ -22,13 +22,14 @@ WhatsApp, Signal, Telegram, Google Messages (SMS/RCS), Messenger, Instagram, Lin
 **One inbox**
 - Chats from all networks in one list, with filters you can combine, labels, archive, pin, mute and snooze
 - Connect several accounts per network, such as a private and a work number. Each account keeps its own chats
-- Merge chats with the same person across networks, with suggestions, and choose which one to reply on
+- Merge chats with the same person across networks, with suggestions. You choose which network to reply on and which one provides the name and picture
 - Search all messages, even with typos, by date or only in photos, files and links. The search index is stored encrypted on your device
+- Chats open at the first unread message, and nothing moves while you read
 - Select several chats at once, and use keyboard shortcuts and right-click on the web
 - A warning if a network is disconnected or the backup is overdue
 
 **Everything you expect from a messenger**
-- Replies with the whole chain behind them, reactions, editing, deleting, media, voice messages, stickers, GIFs and polls, as far as each network allows
+- Replies with the whole chain behind them, reactions with any emoji, editing, deleting, media, voice messages, stickers, GIFs and polls, as far as each network allows
 - Play videos and GIFs right in the app
 - Take photos and videos right in the chat, then crop, draw, add text and a caption before sending
 - @mentions in groups, with notifications only for mentions if you like
@@ -69,7 +70,7 @@ WhatsApp, Signal, Telegram, Google Messages (SMS/RCS), Messenger, Instagram, Lin
   <tr><td align="center" valign="top">No bubbles, just text, square pictures and thin lines.<br>Shows the most at once, here in apricot</td><td align="center" valign="top">Header, input field and navigation float above the content.<br>Every chat is a card, here in lagoon</td></tr>
 </table>
 
-Each theme comes in light, dark and black. You choose the accent color, bubble color and shape (except in Stream, which has no bubbles), chat background and text size, and your choice applies on all your devices.
+Each theme comes in light, dark and black. You choose the accent color, bubble color and shape (except in Stream, which has no bubbles), chat background and text size, and your choice applies on all your devices. On a phone, a menu at the top right can replace the bar at the bottom.
 
 Want a different look? A theme is a single class, and [new ones are welcome](CONTRIBUTING.md#adding-a-theme).
 
