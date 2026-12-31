@@ -80,6 +80,7 @@ class MessageBubble extends StatelessWidget {
       this.onQuote,
       required this.onReply,
       this.onActions,
+      this.onTap,
       required this.onOpen,
       required this.onReact});
   final Event event;
@@ -130,6 +131,9 @@ class MessageBubble extends StatelessWidget {
   final VoidCallback? onQuote;
   final VoidCallback? onReply;
   final VoidCallback? onActions;
+
+  /// Tipp irgendwo auf die Nachricht. Dann reagiert nichts darin selbst.
+  final VoidCallback? onTap;
 
   /// Öffnet ein Foto oder Video im Vollbild.
   final VoidCallback onOpen;
@@ -224,7 +228,7 @@ class MessageBubble extends StatelessWidget {
         alignment: _own ? Alignment.centerRight : Alignment.centerLeft,
         child: Padding(
           padding: EdgeInsets.fromLTRB(12, first ? 8 : 2, 12, 0),
-          child: Column(crossAxisAlignment: _own ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+          child: _whole(Column(crossAxisAlignment: _own ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
             GestureDetector(
               onLongPress: onActions,
               onSecondaryTap: onActions,
@@ -324,11 +328,14 @@ class MessageBubble extends StatelessWidget {
                                                           child: Text(key: ValueKey(value.count), '${value.count}')))),
                                         ]))),
                             ]))),
-          ]),
+          ])),
         ),
       ),
     );
   }
+
+  Widget _whole(Widget child) =>
+      onTap == null ? child : GestureDetector(onTap: onTap, child: AbsorbPointer(child: child));
 
   /// Telegram und Discord kennen eigene Emojis, die als Bild kommen.
   Widget _customEmoji(Uri uri) {

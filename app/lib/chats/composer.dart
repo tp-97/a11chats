@@ -51,6 +51,7 @@ class Composer extends StatefulWidget {
       required this.reply,
       required this.edit,
       required this.onDone,
+      this.onQuote,
       this.timeline,
       this.merged = false});
   final AccountService account;
@@ -66,6 +67,9 @@ class Composer extends StatefulWidget {
 
   /// Antwort oder Bearbeitung ist erledigt oder abgebrochen.
   final VoidCallback onDone;
+
+  /// Zeigt die Kette, zu der [reply] gehört. Null, wenn es keine gibt.
+  final VoidCallback? onQuote;
 
   /// Mehrere Chats sind zusammengefasst, dann steht das Netzwerk im leeren Feld.
   final bool merged;
@@ -701,20 +705,25 @@ class _ComposerState extends State<Composer> with WidgetsBindingObserver {
                             padding: const EdgeInsets.only(left: 12),
                             decoration: BoxDecoration(
                                 color: s.surfaceContainerHigh, borderRadius: BorderRadius.circular(14)),
-                            child: Column(children: [
-                              if (widget.edit == null) ReplyHistory(quote, timeline: widget.timeline),
-                              Row(children: [
-                                Icon(widget.edit != null ? Icons.edit_outlined : Icons.reply, size: 20, color: s.primary),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                    child: widget.edit != null
-                                        ? Text(preview(quote), maxLines: 1, overflow: TextOverflow.ellipsis)
-                                        : QuoteLine(quote, timeline: widget.timeline)),
-                                IconButton(
-                                    tooltip: tr('Cancel'),
-                                    icon: const Icon(Icons.close),
-                                    onPressed: _cancel),
-                              ]),
+                            child: Row(children: [
+                              Icon(widget.edit != null ? Icons.edit_outlined : Icons.reply, size: 20, color: s.primary),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                  child: widget.edit != null
+                                      ? Text(preview(quote), maxLines: 1, overflow: TextOverflow.ellipsis)
+                                      : Semantics(
+                                          button: widget.onQuote != null,
+                                          onTapHint: widget.onQuote == null ? null : tr('show the reply chain'),
+                                          child: GestureDetector(
+                                              behavior: HitTestBehavior.opaque,
+                                              onTap: widget.onQuote,
+                                              child: Padding(
+                                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                                  child: QuoteLine(quote, timeline: widget.timeline))))),
+                              IconButton(
+                                  tooltip: tr('Cancel'),
+                                  icon: const Icon(Icons.close),
+                                  onPressed: _cancel),
                             ]))),
                       LinkDraftCard(_link),
                       Swap(

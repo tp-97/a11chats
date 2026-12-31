@@ -1,25 +1,39 @@
 import 'package:flutter/gestures.dart' show Drag;
 import 'package:material_ui/material_ui.dart';
 
+/// Verdunkelt den Chat hinter Nachrichten, die gerade hervorgehoben sind.
+final shade = Colors.black.withValues(alpha: 0.75);
+
 /// Zeigt ein Menü, das von unten hochkommt. Es schließt sich beim Herunterstreichen, auch wenn der
 /// Finger auf einer Liste liegt. Sonst würde die Liste die Geste für sich behalten.
 ///
 /// Was [above] liefert, steht direkt auf dem Menü und kommt mit ihm hoch. Ist es zu hoch, ist zuerst
 /// der untere Teil zu sehen und der Rest lässt sich scrollen. Ein Tipp daneben schließt das Menü.
+///
+/// Mit [floating] gibt es keine Fläche, der Inhalt steht frei über dem abgedunkelten Hintergrund.
 Future<T?> showSheet<T>(BuildContext context,
         {required WidgetBuilder builder,
         WidgetBuilder? above,
         bool isScrollControlled = false,
+        bool floating = false,
         Color? backgroundColor}) =>
     showModalBottomSheet<T>(
         context: context,
-        isScrollControlled: isScrollControlled || above != null,
-        useSafeArea: above != null,
-        backgroundColor: above == null ? backgroundColor : Colors.transparent,
-        elevation: above == null ? null : 0,
+        isScrollControlled: isScrollControlled || floating || above != null,
+        useSafeArea: floating || above != null,
+        backgroundColor: floating || above != null ? Colors.transparent : backgroundColor,
+        elevation: floating || above != null ? 0 : null,
         // Dahinter liegen weitere Nachrichten, davon soll sich die eine deutlich abheben.
-        barrierColor: above == null ? null : Colors.black.withValues(alpha: 0.75),
+        barrierColor: floating || above != null ? shade : null,
         builder: (c) {
+          if (floating) {
+            return _Pull(
+                child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    excludeFromSemantics: true,
+                    onTap: () => Navigator.pop(c),
+                    child: Builder(builder: builder)));
+          }
           final menu = _Pull(
               child: ListTileTheme.merge(
                   minTileHeight: 44,

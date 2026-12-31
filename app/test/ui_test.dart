@@ -23,6 +23,7 @@ import 'package:a11chats/core/schedule.dart';
 import 'package:a11chats/core/store.dart';
 import 'package:a11chats/merge_page.dart';
 import 'package:a11chats/planned_page.dart';
+import 'package:a11chats/sheet.dart';
 import 'package:a11chats/theme.dart';
 // ignore: depend_on_referenced_packages
 import 'package:camera_platform_interface/camera_platform_interface.dart' show CameraPlatform;
@@ -1458,6 +1459,9 @@ void main() {
     expect(bubble(r'$m75'), findsNothing, reason: 'noch nicht aufgebaut');
     t.widget<MessageBubble>(bubble(r'$nah')).onReply!();
     await settle(t);
+    // Sie ist selbst eine Antwort, deshalb steht erst ihre Kette über dem Verlauf.
+    await t.tapAt(t.getCenter(find.byType(AppBar)));
+    await settle(t);
     Event? replying() => t.widget<Composer>(find.byType(Composer)).reply;
 
     await t.tap(quote(r'$nah'));
@@ -1562,24 +1566,83 @@ void main() {
       await close(t);
     });
 
-    testWidgets('Beim Antworten steht die Kette über dem Eingabefeld', (t) async {
+    testWidgets('Die Kette steht frei auf dunklem Grund, ein Tipp daneben schließt sie', (t) async {
       fill();
       await chat(t);
+      await t.tap(quote(r'$k4'));
+      await settle(t);
+      expect(t.widget<BottomSheet>(sheet).backgroundColor, Colors.transparent);
+      expect(t.widgetList<ModalBarrier>(find.byType(ModalBarrier)).last.color, shade);
+      // Rechts neben einer fremden Nachricht ist nichts als Hintergrund.
+      await t.tapAt(Offset(t.getSize(find.byType(MaterialApp)).width / 2 + 200, t.getCenter(inSheet(r'$k3')).dy));
+      await settle(t);
+      expect(sheet, findsNothing);
+      expect(bubble(r'$k1'), findsNothing, reason: 'der Verlauf bleibt, wo er war');
+      await close(t);
+    });
+
+    final chain = find.byType(ChainBubbles);
+    Finder inChain(String id) => find.descendant(of: chain, matching: bubble(id));
+
+    testWidgets('Beim Antworten steht die Kette als Blasen über dem Eingabefeld, dahinter ist es dunkel', (t) async {
+      fill();
+      await chat(t);
+      Event? replying() => t.widget<Composer>(find.byType(Composer)).reply;
       t.widget<MessageBubble>(bubble(r'$k4')).onReply!();
       await settle(t);
-      final lines = ['Anna Lena: Wann treffen wir uns?', 'You: Um 8?', 'Anna Lena: Lieber um 9', 'Anna Lena: Passt'];
-      final tops = [for (final l in lines) t.getTopLeft(line(l)).dy];
-      expect(tops, [...tops]..sort());
+      final all = [r'$k1', r'$k2', r'$k3', r'$k4'];
+      final tops = [for (final id in all) t.getTopLeft(inChain(id)).dy];
+      expect(tops, [...tops]..sort(), reason: 'älteste zuerst');
+      final field = t.getRect(find.byType(Composer));
+      expect(t.getBottomLeft(inChain(r'$k4')).dy, inInclusiveRange(field.top - 12, field.top));
+      final dark = find.byWidgetPredicate((w) => w is ColoredBox && w.color == shade);
+      expect(dark, findsNWidgets(3), reason: 'Kopfzeile, Verlauf und hinter dem Eingabefeld');
+      expect(line('Anna Lena: Passt'), findsOneWidget);
+
+      // Daneben getippt ist der Verlauf wieder frei, die Antwort bleibt. Über das Zitat kommt die Kette zurück.
+      await t.tapAt(Offset(field.right - 20, t.getCenter(inChain(r'$k4')).dy));
+      await settle(t);
+      expect(chain, findsNothing);
+      expect(dark, findsNothing);
+      expect(replying()?.eventId, r'$k4');
+      await t.tap(line('Anna Lena: Passt'));
+      await settle(t);
+      expect(chain, findsOneWidget);
+
+      // Zurück schließt erst die Kette, auch ein Tipp auf die Kopfzeile.
+      await t.binding.handlePopRoute();
+      await settle(t);
+      expect(chain, findsNothing);
+      expect(find.byType(ChatPage), findsOneWidget);
+      await t.tap(line('Anna Lena: Passt'));
+      await settle(t);
+      await t.tapAt(t.getCenter(find.byType(AppBar)));
+      await settle(t);
+      expect(chain, findsNothing);
+      expect(find.byType(ChatPage), findsOneWidget);
 
       // Eine andere Nachricht hat ihre eigene Vorgeschichte, eine ohne hat keine.
       t.widget<MessageBubble>(bubble(r'$k3')).onReply!();
       await settle(t);
-      expect(line(lines[2]), findsOneWidget);
-      expect(line(lines[1]), findsOneWidget);
-      expect(line(lines[3]), findsNothing);
+      expect(inChain(r'$k1'), findsOneWidget);
+      expect(inChain(r'$k4'), findsNothing);
       t.widget<MessageBubble>(bubble(r'$m99')).onReply!();
       await settle(t);
-      expect(line(lines[1]), findsNothing);
+      expect(chain, findsNothing);
+      await close(t);
+    });
+
+    testWidgets('Aus der Kette am Eingabefeld geht es in den Verlauf, die Antwort bleibt', (t) async {
+      fill();
+      await chat(t);
+      t.widget<MessageBubble>(bubble(r'$k4')).onReply!();
+      await settle(t);
+      await t.tap(inChain(r'$k1'));
+      await settle(t);
+      expect(chain, findsNothing);
+      final view = t.getRect(find.byType(CustomScrollView)), at = t.getRect(bubble(r'$k1'));
+      expect(at.top >= view.top && at.bottom <= view.bottom, isTrue, reason: '$at in $view');
+      expect(t.widget<Composer>(find.byType(Composer)).reply?.eventId, r'$k4');
       await close(t);
     });
 

@@ -151,6 +151,12 @@ class _ChatPageState extends State<ChatPage> {
   late Room _latest = widget.rooms.first;
   late Event? _found = widget.focus;
   Event? _reply;
+
+  /// Worauf die Nachricht antwortet, auf die gerade geantwortet wird, älteste zuerst.
+  ({Event of, List<Event> events, bool whole})? _history;
+
+  /// Soll die Kette über dem abgedunkelten Verlauf stehen? Ein Tipp daneben blendet sie aus.
+  bool _shaded = false;
   Event? _edit;
   bool _loadingMore = false;
 
@@ -305,7 +311,9 @@ class _ChatPageState extends State<ChatPage> {
     if (room == null || id == null) return;
     room.getEventById(EventId(id)).then((e) {
       if (mounted && e != null && !e.redacted && _reply == null && _edit == null && _input.text.isNotEmpty) {
-        setState(() => _reply = e);
+        // Der Chat öffnet sich mit dem Verlauf. Zur Kette geht es über das Zitat am Eingabefeld.
+        setState(() => (_reply = e, _shaded = false));
+        _loadHistory(e);
       }
     }).ignore();
   }
@@ -979,10 +987,68 @@ class _ChatPageState extends State<ChatPage> {
 
   void _startReply(Event e) {
     if (_edit != null) _done();
-    setState(() => _reply = e);
+    setState(() => (_reply = e, _shaded = true));
+    _loadHistory(e);
     _saveSoon();
     _focusNode.requestFocus();
   }
+
+  Future<void> _loadHistory(Event e) async {
+    final (:events, :whole) = await replyChain(e, _timelines[e.room.id]);
+    if (mounted && identical(_reply, e)) setState(() => _history = (of: e, events: events, whole: whole));
+  }
+
+  /// Die Kette samt der Nachricht, auf die gerade geantwortet wird. Ohne Vorgeschichte gibt es keine.
+  ({List<Event> events, bool whole})? get _chain => switch (_history) {
+        (:final of, :final events, :final whole)
+            when identical(of, _reply) && events.isNotEmpty && _timelines.containsKey(of.room.id) =>
+          (events: [...events, of], whole: whole),
+        _ => null,
+      };
+
+  Widget _chainBubble(Event e, VoidCallback onTap) {
+    final t = _timelines[e.room.id]!;
+    return MessageBubble(
+        event: e,
+        timeline: t,
+        receipts: ReadReceipts(t),
+        theme: widget.theme,
+        first: true,
+        showName: e.room.isGroup,
+        transcript: _heard(e),
+        translation: _translations[e.eventId],
+        collapsed: true,
+        quoting: false,
+        onReply: null,
+        onTap: onTap,
+        onOpen: () {},
+        onReact: (_, _) {});
+  }
+
+  void _unshade() => setState(() => _shaded = false);
+
+  /// Die Kette frei über dem Verlauf, das Neueste gleich über dem Eingabefeld.
+  Widget _shadedChain(({List<Event> events, bool whole}) chain) => GestureDetector(
+      key: const ValueKey('chain'),
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: _unshade,
+      child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Semantics(
+              container: true,
+              explicitChildNodes: true,
+              label: tr('Reply chain'),
+              onDismiss: _unshade,
+              child: SingleChildScrollView(
+                  primary: false,
+                  reverse: true,
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: ChainBubbles(chain.events, whole: chain.whole, bubble: _chainBubble, onPick: (e) {
+                    final from = _reply;
+                    _unshade();
+                    if (from != null) _show(EventId(e.eventId), from);
+                  })))));
 
   Future<void> _react(Event e, String emoji) => _try(() async {
         final mine = e
@@ -1101,26 +1167,8 @@ class _ChatPageState extends State<ChatPage> {
           final quoted = await answeredBy(from, t);
           if (quoted != null && await answeredBy(quoted, t) != null) {
             if (!mounted) return;
-            final pick = await showReplyChain(context,
-                from: from,
-                quoted: quoted,
-                timeline: t,
-                background: widget.theme.chatBackground(
-                    Theme.of(context).colorScheme, widget.account.store.backgrounds[widget.rooms.first.id]),
-                bubble: (e) => MessageBubble(
-                    event: e,
-                    timeline: t,
-                    receipts: ReadReceipts(t),
-                    theme: widget.theme,
-                    first: true,
-                    showName: e.room.isGroup,
-                    transcript: _heard(e),
-                    translation: _translations[e.eventId],
-                    collapsed: true,
-                    quoting: false,
-                    onReply: null,
-                    onOpen: () {},
-                    onReact: (_, _) {}));
+            final pick =
+                await showReplyChain(context, from: from, quoted: quoted, timeline: t, bubble: _chainBubble);
             id = pick == null ? null : EventId(pick.eventId);
           }
         } finally {
@@ -1306,62 +1354,91 @@ class _ChatPageState extends State<ChatPage> {
                           child: Text(tr('Suggest a reply'))),
                     ]),
           ]);
+    final chain = _chain, shaded = _shaded && chain != null;
     final page = Scaffold(
-      appBar: PreferredSize(preferredSize: bar.preferredSize, child: Swap(cover: true, child: bar)),
+      appBar: PreferredSize(
+          preferredSize: bar.preferredSize,
+          child: Stack(fit: StackFit.passthrough, children: [
+            ExcludeSemantics(excluding: shaded, child: Swap(cover: true, child: bar)),
+            Positioned.fill(
+                child: IgnorePointer(
+                    ignoring: !shaded,
+                    child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        excludeFromSemantics: true,
+                        onTap: _unshade,
+                        child: _Shade(shaded)))),
+          ])),
       body: ChatBackdrop(
         color: widget.theme.chatBackground(s, store.backgrounds[widget.rooms.first.id]),
         pattern: widget.theme.pattern,
         child: Column(children: [
-          if (widget.rooms.length > 1) _filters(s),
           Expanded(
               child: Stack(children: [
-            Positioned.fill(child: _messages()),
-            Positioned(
-                right: 12,
-                bottom: 12,
-                child: ValueListenableBuilder(
-                    valueListenable: _atEnd,
-                    builder: (_, end, _) => AnimatedSwitcher(
-                        duration: Motion.of(context, Motion.bouncy, ms: 160).time,
-                        reverseDuration: const Duration(milliseconds: 160),
-                        switchInCurve: Motion.of(context, Motion.bouncy, ms: 160).curve,
-                        switchOutCurve: Curves.easeInCubic,
-                        transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
-                        child: end && _found == null
-                            ? const SizedBox.shrink()
-                            : FloatingActionButton.small(
-                                heroTag: null,
-                                tooltip: tr('To the latest messages'),
-                                backgroundColor: s.surface,
-                                foregroundColor: s.onSurface,
-                                onPressed: _toEnd,
-                                child: const Icon(Icons.keyboard_arrow_down))))),
+            Positioned.fill(child: ExcludeSemantics(excluding: shaded, child: Column(children: [
+                if (widget.rooms.length > 1) _filters(s),
+                Expanded(
+                    child: Stack(children: [
+                  Positioned.fill(child: _messages()),
+                  Positioned(
+                      right: 12,
+                      bottom: 12,
+                      child: ValueListenableBuilder(
+                          valueListenable: _atEnd,
+                          builder: (_, end, _) => AnimatedSwitcher(
+                              duration: Motion.of(context, Motion.bouncy, ms: 160).time,
+                              reverseDuration: const Duration(milliseconds: 160),
+                              switchInCurve: Motion.of(context, Motion.bouncy, ms: 160).curve,
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+                              child: end && _found == null
+                                  ? const SizedBox.shrink()
+                                  : FloatingActionButton.small(
+                                      heroTag: null,
+                                      tooltip: tr('To the latest messages'),
+                                      backgroundColor: s.surface,
+                                      foregroundColor: s.onSurface,
+                                      onPressed: _toEnd,
+                                      child: const Icon(Icons.keyboard_arrow_down))))),
+                ])),
+                ListenableBuilder(
+                    listenable: widget.account.planned,
+                    builder: (context, _) => Unfold(child: switch (widget.account.planned.of(widget.rooms)) {
+                          [] => null,
+                          final list => _PlannedLine(list, onTap: () async {
+                              await Navigator.of(context).push(MaterialPageRoute<void>(
+                                  builder: (_) => PlannedPage(account: widget.account, rooms: widget.rooms)));
+                            }),
+                        })),
+            ]))),
+            Positioned.fill(child: IgnorePointer(child: _Shade(shaded))),
+            Positioned.fill(
+                child: IgnorePointer(
+                    ignoring: !shaded,
+                    child: AnimatedSwitcher(
+                        duration: _Shade.time, child: shaded ? _shadedChain(chain) : const SizedBox.shrink()))),
           ])),
-          ListenableBuilder(
-              listenable: widget.account.planned,
-              builder: (context, _) => Unfold(child: switch (widget.account.planned.of(widget.rooms)) {
-                    [] => null,
-                    final list => _PlannedLine(list, onTap: () async {
-                        await Navigator.of(context).push(MaterialPageRoute<void>(
-                            builder: (_) => PlannedPage(account: widget.account, rooms: widget.rooms)));
-                      }),
-                  })),
-          Composer(
-              account: widget.account,
-              room: _room,
-              input: _input,
-              focus: _focusNode,
-              reply: _reply,
-              edit: _edit,
-              timeline: _timelines[_reply?.room.id],
-              merged: widget.rooms.length > 1,
-              onDone: _done),
+          _Shade(shaded,
+              child: Composer(
+                  account: widget.account,
+                  room: _room,
+                  input: _input,
+                  focus: _focusNode,
+                  reply: _reply,
+                  edit: _edit,
+                  timeline: _timelines[_reply?.room.id],
+                  merged: widget.rooms.length > 1,
+                  onQuote: chain == null ? null : () => setState(() => _shaded = !_shaded),
+                  onDone: _done)),
         ]),
       ),
     );
     return PopScope(
-        canPop: _marked.isEmpty,
-        onPopInvokedWithResult: (popped, _) => popped || _marked.isEmpty ? null : setState(_marked.clear),
+        canPop: _marked.isEmpty && !shaded,
+        onPopInvokedWithResult: (popped, _) {
+          if (popped) return;
+          shaded ? _unshade() : setState(_marked.clear);
+        },
         child: DropArea(
             enabled: () => _inFront && _room.canSendDefaultMessages,
             label: tr('Drop files here to send them to {0}', [_receiver]),
@@ -1484,7 +1561,7 @@ class _ChatPageState extends State<ChatPage> {
           if (_rows[id] case (final had, final widget) when listEquals(had, from)) return widget;
         }
         final content = Column(children: [
-          if (day != null) _DayMark(day),
+          if (day != null) DayMark(day),
           if (banner != null) _UnreadMark(banner.count, more: banner.more),
           _Choosable(
               on: choosing,
@@ -1703,6 +1780,21 @@ class _Choosable extends StatelessWidget {
   }
 }
 
+/// Dunkler Grund hinter einer Antwortkette. Kopfzeile, Verlauf und Eingabefeld haben je einen eigenen.
+class _Shade extends StatelessWidget {
+  const _Shade(this.on, {this.child});
+  final bool on;
+  final Widget? child;
+  static const time = Duration(milliseconds: 200);
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder(
+      tween: ColorTween(end: on ? shade : Colors.transparent),
+      duration: time,
+      // Mit Kantenglättung bliebe zwischen den Flächen eine helle Linie.
+      builder: (_, color, child) => ColoredBox(color: color ?? Colors.transparent, isAntiAlias: false, child: child),
+      child: child);
+}
+
 /// Zeile über dem Textfeld, solange für diesen Chat noch etwas geplant ist.
 class _PlannedLine extends StatelessWidget {
   const _PlannedLine(this.planned, {required this.onTap});
@@ -1733,22 +1825,6 @@ class _PlannedLine extends StatelessWidget {
                       if (planned.length > 1) Text(tr('{0} more', [planned.length - 1]), style: t.textTheme.labelMedium),
                       Icon(Icons.chevron_right, size: 20, color: s.onSurfaceVariant),
                     ])))));
-  }
-}
-
-class _DayMark extends StatelessWidget {
-  const _DayMark(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: DecoratedBox(
-            decoration: BoxDecoration(color: t.colorScheme.surface, borderRadius: BorderRadius.circular(8)),
-            child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                child: Text(text, style: t.textTheme.labelMediumStrong?.copyWith(color: t.colorScheme.onSurfaceVariant)))));
   }
 }
 

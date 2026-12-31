@@ -151,6 +151,7 @@ const de = <String, String>{
   'Folders can\'t be sent.': 'Ordner lassen sich nicht senden.',
   'Reply sent.': 'Antwort gesendet.',
   'Reply chain': 'Antwortkette',
+  'show the reply chain': 'Antwortkette zeigen',
   'The beginning couldn\'t be loaded.': 'Der Anfang konnte nicht geladen werden.',
   'More reactions': 'Weitere Reaktionen',
   'Search emojis': 'Emojis suchen',
