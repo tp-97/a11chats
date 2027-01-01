@@ -267,6 +267,15 @@ class Store extends ChangeNotifier {
   Future<void> setBackground(String room, String? name) =>
       _set('backgrounds', () => {...backgrounds, room: ?name}..removeWhere((k, _) => name == null && k == room));
 
+  /// Eigene Hintergrundbilder, das neueste zuerst. Jedes ist ein fertiger Inhalt wie bei Stickern. Die Bilder
+  /// liegen verschlüsselt auf dem Server, der Schlüssel steht nur hier.
+  List<Map<String, dynamic>> get pictures => _list('pictures', (x) => (x as Map).cast());
+  static String pictureId(Map<String, dynamic> p) => (p['file'] as Map)['url'] as String;
+  Map<String, dynamic>? picture(String id) => pictures.where((p) => pictureId(p) == id).firstOrNull;
+  Future<void> addPicture(Map<String, dynamic> p) => _set('pictures', () => [p, ...pictures]);
+  Future<void> removePicture(String id) =>
+      _set('pictures', () => [for (final p in pictures) if (pictureId(p) != id) p]);
+
   Set<String> _rooms(String field) => _list(field, (x) => x as String).toSet();
   Future<void> _toggle(String field, String room, bool on) =>
       _set(field, () => [...(on ? {..._rooms(field), room} : ({..._rooms(field)}..remove(room)))]);

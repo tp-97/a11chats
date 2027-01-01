@@ -141,7 +141,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         return Scaffold(
             body: Row(children: [
           if (parts.floating)
-            Padding(padding: const EdgeInsets.fromLTRB(12, 12, 4, 12), child: Hovering(child: rail))
+            Padding(padding: const EdgeInsets.fromLTRB(12, 12, 4, 12), child: Hovering(color: parts.navigation, child: rail))
           else ...[
             rail,
             const VerticalDivider(width: 1),
@@ -170,6 +170,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                           constraints: const BoxConstraints(maxWidth: 312),
                           child: Hovering(
                               radius: 31,
+                              color: parts.navigation,
                               child: MediaQuery.removePadding(
                                   context: context, removeTop: true, removeBottom: true, child: bar)))))
               : parts.stream

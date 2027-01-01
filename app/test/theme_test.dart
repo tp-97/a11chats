@@ -10,11 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-double _contrast(Color a, Color b) {
-  final x = a.computeLuminance(), y = b.computeLuminance();
-  return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
-}
-
 void main() {
   Future<ThemeSettings> stored(Map<String, Object> values) async {
     SharedPreferences.setMockInitialValues(values);
@@ -64,7 +59,7 @@ void main() {
           theme.update(design: design, accent: accent, look: look);
           final t = theme.theme(look == Look.light ? Brightness.light : Brightness.dark), s = t.colorScheme;
           void check(String what, Color a, Color b, double least) {
-            final c = _contrast(a, b);
+            final c = contrast(a, b);
             if (c < least) weak.add('$design $accent ${look.name}: $what ${c.toStringAsFixed(2)}');
           }
 
@@ -84,6 +79,94 @@ void main() {
       }
     }
     expect(weak, isEmpty);
+  });
+
+  test('Eigene Farben gelten genau so, bleiben gespeichert und stehen überall zur Auswahl', () async {
+    var theme = await stored({});
+    theme.paint(Part.field, '#12AB34');
+    theme = ThemeSettings(await SharedPreferences.getInstance());
+    expect(theme.colorOf(Part.field), '#12AB34');
+    for (final b in Brightness.values) {
+      expect(DesignParts.ofTheme(theme.theme(b)).field, const Color(0xFF12AB34));
+    }
+    for (final p in Part.values) {
+      expect(theme.choices(p), contains('#12AB34'), reason: p.name);
+    }
+
+    // Fünf neuere verdrängen sie aus den letzten. Solange sie gilt, bleibt sie trotzdem zur Auswahl.
+    for (var i = 0; i < 6; i++) {
+      theme.paint(Part.bubble, '#00000$i');
+    }
+    expect(theme.recent, ['#000005', '#000004', '#000003', '#000002', '#000001']);
+    expect(theme.choices(Part.accent), contains('#12AB34'));
+    theme.paint(Part.field, automatic);
+    expect(theme.choices(Part.accent), isNot(contains('#12AB34')));
+    expect(DesignParts.ofTheme(theme.theme(Brightness.light)).field, isNull);
+
+    // Unsinn ändert nichts.
+    theme.paint(Part.accent, '#XYZ');
+    expect((theme.accent, theme.recent.length), ('Blue', 5));
+  });
+
+  test('Die Auswahl ist kurz, eine früher gewählte Farbe bleibt darin', () async {
+    final theme = await stored({'design': 'classic', 'accent': 'Plum'});
+    expect(theme.choices(Part.accent), ['Blue', 'Green', 'Red', 'Orange', 'Purple', 'Contrast', 'Plum']);
+    theme.paint(Part.accent, 'Red');
+    expect(theme.choices(Part.accent), isNot(contains('Plum')));
+  });
+
+  test('Im Dunkeln heißt Weiß Schwarz und umgekehrt', () {
+    expect(colorLabel(Part.background, 'White', Brightness.light), 'White');
+    expect(colorLabel(Part.background, 'White', Brightness.dark), 'Black');
+    expect(colorLabel(Part.accent, 'Contrast', Brightness.light), 'Black');
+    expect(colorLabel(Part.accent, 'Contrast', Brightness.dark), 'White');
+    expect([for (final p in Part.values) p.label, automatic].where((x) => !languages['de']!.$2.containsKey(x)), isEmpty);
+    language = 'de';
+    expect(colorLabel(Part.field, 'White', Brightness.dark), 'Schwarz');
+    expect(colorLabel(Part.bubble, 'Mint', Brightness.dark), 'Grün');
+  });
+
+  test('Auf jeder eigenen Farbe ist Text zu lesen', () async {
+    final theme = await stored({}), weak = <String>[];
+    for (final design in designs.keys) {
+      for (final b in Brightness.values) {
+        for (var i = 0; i < 125; i++) {
+          final c = Color.fromARGB(255, i % 5 * 63, i ~/ 5 % 5 * 63, i ~/ 25 * 63);
+          final s = onColor(theme.theme(b, design), c).colorScheme;
+          for (final (what, color, least) in [('Text', s.onSurface, 4.5), ('Nebentext', s.onSurfaceVariant, 4.5), ('Akzent', s.primary, 3)]) {
+            if (contrast(color, c) < least) weak.add('$design ${b.name} ${hexOf(c)}: $what');
+          }
+          if (contrast(iconOn(c), c) < 3) weak.add('${hexOf(c)}: Knopf');
+        }
+      }
+    }
+    expect(weak, isEmpty);
+  });
+
+  test('Ein sehr heller Akzent bleibt auf Weiß lesbar', () async {
+    final theme = await stored({});
+    for (final design in designs.keys) {
+      theme
+        ..update(design: design)
+        ..paint(Part.accent, '#FFFF66');
+      final s = theme.theme(Brightness.light).colorScheme;
+      expect(contrast(s.primary, s.surface), greaterThan(4), reason: design);
+      expect(contrast(s.onPrimary, s.primary), greaterThan(4), reason: design);
+    }
+  });
+
+  test('Ein Hintergrund je Chat geht vor, Unbekanntes wird zum allgemeinen', () async {
+    final theme = await stored({});
+    theme.paint(Part.background, '#102030');
+    expect(theme.backgroundOf(null), '#102030');
+    expect(theme.backgroundOf('gibt es nicht'), '#102030');
+    expect(theme.backgroundOf('Nebel'), 'Mist');
+    expect(theme.backgroundOf('picture:mxc://a/b'), 'picture:mxc://a/b');
+    // Auch in Schwarz gilt, was jemand selbst gewählt hat.
+    theme.update(look: Look.black);
+    final s = theme.theme(Brightness.dark).colorScheme;
+    expect(theme.chatBackground(s), const Color(0xFF102030));
+    expect(theme.chatBackground(s, 'Same as accent'), Colors.black);
   });
 
   testWidgets('Zeilen stehen nur in Material 3 Expressive in einer Gruppe', (t) async {
@@ -198,7 +281,7 @@ void main() {
         ]) {
           final style = t.renderObject<RenderParagraph>(find.text(text)).text.style!;
           expect((style.fontFamily, style.fontSize, style.fontWeight), ('Roboto', size, weight), reason: text);
-          expect(_contrast(style.color!, theme.scaffoldBackgroundColor), greaterThan(4.5), reason: text);
+          expect(contrast(style.color!, theme.scaffoldBackgroundColor), greaterThan(4.5), reason: text);
         }
       }
     });

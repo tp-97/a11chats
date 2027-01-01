@@ -4,6 +4,7 @@ import 'package:matrix/matrix.dart' show Logs;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
+import 'appearance_page.dart';
 import 'chats/bookmarks_page.dart';
 import 'chats/chat_page.dart';
 import 'chats/dialogs.dart';
@@ -79,7 +80,7 @@ class SettingsPage extends StatelessWidget {
                   ])),
                 ])),
             ...section(context, [
-              row(Icons.palette_outlined, tr('Appearance'), tr('Theme, colors, background, text size'), () => go(_Appearance(theme))),
+              row(Icons.palette_outlined, tr('Appearance'), tr('Theme, colors, background, text size'), () => go(AppearancePage(account: account, theme: theme))),
               row(Icons.language, tr('Language'), languages[language]!.$1, () => go(_LanguagePage(theme))),
               if (Device.android)
                 row(Icons.verified_user_outlined, tr('Permissions'), tr('Notifications, background, contacts, microphone, camera'),
@@ -162,43 +163,6 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-/// Unterseite mit Titel, begrenzter Breite und Fortschrittsanzeige.
-class _Sub extends StatelessWidget {
-  const _Sub({required this.title, this.busy = false, required this.children});
-  final String title;
-  final bool busy;
-  final List<Widget> children;
-
-  /// Hinweise stehen frei zwischen den Gruppen.
-  List<Widget> _grouped(BuildContext context) {
-    final out = <Widget>[];
-    var rows = <Widget>[];
-    for (final c in children) {
-      if (c is! _Hint) {
-        rows.add(c);
-        continue;
-      }
-      out.addAll([...section(context, rows), c]);
-      rows = [];
-    }
-    return out..addAll(section(context, rows));
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-            title: Text(title),
-            bottom: busy
-                ? const PreferredSize(preferredSize: Size.fromHeight(3), child: LinearProgressIndicator(minHeight: 3))
-                : null),
-        body: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
-                child: ListView(padding: const EdgeInsets.only(bottom: 32), children: _grouped(context)))),
-      );
-}
-
 /// Gemeinsames für Seiten, die etwas auf dem Server oder Gerät ändern.
 mixin _Work<T extends StatefulWidget> on State<T> {
   bool busy = false;
@@ -220,25 +184,13 @@ mixin _Work<T extends StatefulWidget> on State<T> {
   }
 }
 
-class _Hint extends StatelessWidget {
-  const _Hint(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-        child: Text(text, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)));
-  }
-}
-
 class _LanguagePage extends StatelessWidget {
   const _LanguagePage(this.theme);
   final ThemeSettings theme;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
       listenable: theme,
-      builder: (context, _) => _Sub(title: tr('Language'), children: [
+      builder: (context, _) => SubPage(title: tr('Language'), children: [
             for (final MapEntry(key: code, value: l) in languages.entries)
               ListTile(
                   title: Text(l.$1),
@@ -256,7 +208,7 @@ class _Notifications extends StatefulWidget {
 
 class _NotificationsState extends State<_Notifications> with _Work {
   @override
-  Widget build(BuildContext context) => _Sub(title: tr('Notifications'), busy: busy, children: [
+  Widget build(BuildContext context) => SubPage(title: tr('Notifications'), busy: busy, children: [
         ListTile(
             leading: const Icon(Icons.notifications_active_outlined),
             title: Text(tr('Turn on notifications')),
@@ -288,7 +240,7 @@ class _NotificationsState extends State<_Notifications> with _Work {
               title: Text(tr('System notification settings')),
               subtitle: Text(tr('Sound, vibration, lock screen')),
               onTap: () => Device.instance.openSettings(notifications: true)),
-        _Hint(tr('You can mute, snooze or hide the text of a single chat in its info.')),
+        Hint(tr('You can mute, snooze or hide the text of a single chat in its info.')),
       ]);
 }
 
@@ -308,8 +260,8 @@ class _ContactsPageState extends State<_ContactsPage> with _Work {
       });
 
   @override
-  Widget build(BuildContext context) => _Sub(title: tr('Contacts'), busy: busy, children: [
-        _Hint(tr('Everyone you have a chat with, with name and number where the network knows them. They are kept separately, your own contacts stay unchanged. If you saved someone under another name, that name is used. Merged chats become one contact. Copy again to update them.')),
+  Widget build(BuildContext context) => SubPage(title: tr('Contacts'), busy: busy, children: [
+        Hint(tr('Everyone you have a chat with, with name and number where the network knows them. They are kept separately, your own contacts stay unchanged. If you saved someone under another name, that name is used. Merged chats become one contact. Copy again to update them.')),
         ListTile(
             leading: const Icon(Icons.person_add_alt),
             title: Text(tr('Copy contacts to the address book')),
@@ -363,7 +315,7 @@ class _KeysState extends State<_Keys> with _Work {
     final store = widget.account.store;
     return ListenableBuilder(
         listenable: store,
-        builder: (context, _) => _Sub(title: tr('AI and stickers'), busy: busy, children: [
+        builder: (context, _) => SubPage(title: tr('AI and stickers'), busy: busy, children: [
               ListTile(
                   leading: const Icon(Icons.auto_awesome_outlined),
                   title: Text(tr('Groq key')),
@@ -414,8 +366,8 @@ class _RulesState extends State<_Rules> with _Work {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
       listenable: _store,
-      builder: (context, _) => _Sub(title: tr('Automatic rules'), busy: busy, children: [
-            _Hint(tr('What A11Chats does by itself when a message arrives.')),
+      builder: (context, _) => SubPage(title: tr('Automatic rules'), busy: busy, children: [
+            Hint(tr('What A11Chats does by itself when a message arrives.')),
             for (final r in _store.rules)
               ListTile(
                   title: Text(_describe(r)),
@@ -425,217 +377,6 @@ class _RulesState extends State<_Rules> with _Work {
                       onPressed: () => run(() => _store.removeRule(r)))),
             ListTile(leading: const Icon(Icons.add), title: Text(tr('Add rule')), onTap: _addRule),
           ]));
-}
-
-class _Appearance extends StatelessWidget {
-  const _Appearance(this.theme);
-  final ThemeSettings theme;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: theme, builder: (c, _) => _page(c));
-
-  Widget _page(BuildContext context) {
-    final t = Theme.of(context);
-    Widget chips(String label, List<Widget> children) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: t.textTheme.titleMediumEmphasized ?? t.textTheme.bodyLarge),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: children),
-        ]));
-    Widget chip(String label, bool on, VoidCallback tap, [Color? color]) => ChoiceChip(
-        avatar: color == null ? null : CircleAvatar(backgroundColor: color),
-        showCheckmark: false,
-        label: Text(label),
-        selected: on,
-        onSelected: (_) => tap());
-    final dark = t.brightness == Brightness.dark;
-    return _Sub(title: tr('Appearance'), children: [
-      Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 8, children: [
-            Text(tr('Theme'), style: t.textTheme.titleMediumEmphasized ?? t.textTheme.bodyLarge),
-            Wrap(spacing: 12, runSpacing: 12, children: [
-              for (final id in designs.keys)
-                _ThemeCard(theme: theme, id: id, brightness: t.brightness, onTap: () => theme.update(design: id)),
-            ]),
-          ])),
-      chips(tr('Mode'), [
-        for (final (look, label) in [
-          (Look.system, tr('Same as device')),
-          (Look.light, tr('Light')),
-          (Look.dark, tr('Dark')),
-          (Look.black, tr('Black')),
-        ])
-          chip(label, theme.look == look, () => theme.update(look: look)),
-      ]),
-      chips(tr('Accent color'), [
-        for (final MapEntry(key: name, value: color) in accents.entries)
-          // Schwarz wird im Dunkeln zu Weiß, als Akzent und hier im Punkt.
-          chip(tr(name), theme.accent == name, () => theme.update(accent: name),
-              color == Colors.black && dark ? Colors.white : color),
-      ]),
-      if (!theme.stream) chips(tr('Your message bubbles'), [
-        for (final MapEntry(key: name, value: c) in bubbleColors.entries)
-          chip(tr(name), theme.bubble == name, () => theme.update(bubble: name),
-              c == null ? accents[theme.accent]! : (dark ? c.$2 : c.$1)),
-      ]),
-      if (!theme.stream) chips(tr('Bubble shape'), [
-        for (final (shape, label) in [
-          (BubbleShape.round, tr('Round')),
-          (BubbleShape.soft, tr('Soft')),
-          (BubbleShape.square, tr('Square')),
-        ])
-          chip(label, theme.shape == shape, () => theme.update(shape: shape)),
-      ]),
-      chips(tr('Chat background'), [
-        for (final MapEntry(key: name, value: c) in backgrounds.entries)
-          chip(tr(name), theme.background == name, () => theme.update(background: name),
-              c == null ? accents[theme.accent]! : (dark ? c.$2 : c.$1)),
-      ]),
-      if (!theme.stream) SwitchListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-          title: Text(tr('Background pattern')),
-          value: theme.pattern,
-          onChanged: (v) => theme.update(pattern: v)),
-      SwitchListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-          title: Text(tr('Compact chat list')),
-          value: theme.dense,
-          onChanged: (v) => theme.update(dense: v)),
-      // Auf breiten Bildschirmen steht die Navigation immer an der Seite.
-      if (MediaQuery.sizeOf(context).width < 760) chips(tr('Navigation'), [
-        chip(tr('Bar at the bottom'), !theme.menu, () => theme.update(menu: false)),
-        chip(tr('Menu at the top right'), theme.menu, () => theme.update(menu: true)),
-      ]),
-      Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-          child: Text(tr('Text size'), style: t.textTheme.titleMediumEmphasized ?? t.textTheme.bodyLarge)),
-      Slider(
-          value: theme.textScale,
-          min: 0.8,
-          max: 1.6,
-          divisions: 8,
-          label: '${(theme.textScale * 100).round()} %',
-          onChanged: (v) => theme.update(textScale: v)),
-    ]);
-  }
-}
-
-/// Ein Theme zur Auswahl, gezeigt an einem kleinen Chat in seinen eigenen Farben und Formen.
-class _ThemeCard extends StatelessWidget {
-  const _ThemeCard({required this.theme, required this.id, required this.brightness, required this.onTap});
-  final ThemeSettings theme;
-  final String id;
-  final Brightness brightness;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final design = designs[id]!, on = theme.design == id;
-    final s = theme.theme(brightness, id).colorScheme;
-    final accent = accents[theme.accent]!;
-    final big = Radius.circular(design.radius(theme.shape) * 0.6);
-    final small = design.joined ? const Radius.circular(3) : big;
-    final radius = BorderRadius.circular(design.joined ? 24 : design.floating ? 20 : design.stream ? 6 : 12);
-    Widget bubble(bool own, double width, {bool first = true, bool last = true}) => Align(
-        alignment: own ? Alignment.centerRight : Alignment.centerLeft,
-        child: Container(
-            width: width,
-            height: 20,
-            decoration: BoxDecoration(
-                color: own ? design.ownBubble(s, accent) : design.otherBubble(s),
-                borderRadius: BorderRadius.only(
-                    topLeft: own || first ? big : small,
-                    bottomLeft: own || last ? big : small,
-                    topRight: !own || first ? big : small,
-                    bottomRight: !own || last ? big : small))));
-    return Semantics(
-        button: true,
-        selected: on,
-        child: InkWell(
-            onTap: onTap,
-            borderRadius: radius,
-            child: SizedBox(
-                width: 150,
-                child: Column(spacing: 6, children: [
-                  Container(
-                      padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
-                      decoration: BoxDecoration(
-                          color: design.chatBackground(s, accent), borderRadius: radius),
-                      foregroundDecoration: BoxDecoration(
-                          borderRadius: radius,
-                          border: Border.all(color: on ? t.colorScheme.primary : t.colorScheme.outlineVariant, width: on ? 3 : 1)),
-                      child: design.stream ? _lines(s) : design.floating ? _hovers(s, bubble) : Column(spacing: 3, children: [
-                        bubble(false, 82, last: false),
-                        bubble(false, 58, first: false),
-                        bubble(true, 74),
-                        const SizedBox(height: 3),
-                        Row(spacing: 6, children: [
-                          Expanded(
-                              child: Container(
-                                  height: 22,
-                                  decoration: BoxDecoration(color: s.surface, borderRadius: BorderRadius.circular(11)))),
-                          Container(width: 22, height: 22, decoration: BoxDecoration(color: s.primary, shape: BoxShape.circle)),
-                        ]),
-                      ])),
-                  Text(design.name, textAlign: TextAlign.center, style: t.textTheme.labelLargeStrong),
-                ]))));
-  }
-
-  static Widget _bar(Color c, double width, double height, [double radius = 2]) => Container(
-      width: width, height: height, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(radius)));
-
-  /// So hoch wie die Vorschau mit Blasen.
-  static const _height = 94.0;
-
-  /// Text ohne Blasen, links die eckigen Bilder.
-  Widget _lines(ColorScheme s) {
-    final text = s.onSurface.withValues(alpha: 0.3);
-    Widget post(Color face, Color name, List<double> widths) => Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 7, children: [
-          _bar(face, 16, 16, 4),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 4, children: [
-            _bar(name, 34, 5),
-            for (final w in widths) _bar(text, w, 4),
-          ]),
-        ]);
-    return SizedBox(
-        height: _height,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          post(s.secondaryContainer, s.onSurface, const [96, 72, 88]),
-          const SizedBox(height: 7),
-          Container(height: 1, color: s.outlineVariant),
-          const SizedBox(height: 7),
-          post(s.primary, s.primary, const [64]),
-          const Spacer(),
-          Container(
-              height: 18,
-              decoration: BoxDecoration(border: Border.all(color: s.outline), borderRadius: BorderRadius.circular(4))),
-        ]));
-  }
-
-  /// Blasen, die hinter schwebenden Leisten verschwinden.
-  Widget _hovers(ColorScheme s, Widget Function(bool own, double width) bubble) {
-    Widget hover(double? width, Color color) => Container(
-        width: width,
-        height: 20,
-        decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: const [BoxShadow(color: DesignParts.shadow, offset: Offset(0, 2), blurRadius: 5)]));
-    return SizedBox(
-        height: _height,
-        child: Stack(children: [
-          Positioned(left: 0, right: 0, top: 11, child: Column(spacing: 5, children: [bubble(false, 82), bubble(true, 74), bubble(false, 58)])),
-          Positioned(left: 0, right: 0, top: 0, child: hover(null, s.surface)),
-          Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Row(spacing: 6, children: [Expanded(child: hover(null, s.surface)), hover(20, s.primary)])),
-        ]));
-  }
 }
 
 class _RuleDialog extends StatefulWidget {

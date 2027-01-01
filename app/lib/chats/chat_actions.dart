@@ -10,6 +10,7 @@ import '../core/fuzzy.dart';
 import '../core/i18n.dart';
 import '../core/networks.dart';
 import '../sheet.dart';
+import '../color_choice.dart';
 import '../theme.dart';
 import 'avatar.dart';
 import 'chats_page.dart' show filterRooms;
@@ -185,20 +186,26 @@ Future<void> snoozeChat(BuildContext context, AccountService account, Room r) as
 /// Hintergrund nur für diesen Chat.
 Future<void> pickBackground(BuildContext context, AccountService account, ThemeSettings theme, Room r) async {
   final store = account.store;
-  final current = englishName(store.backgrounds[r.id] ?? '');
+  final current = store.backgrounds[r.id];
   final pick = await showDialog<String>(
       context: context,
-      builder: (c) => SimpleDialog(title: Text(tr('Background of this chat')), children: [
-            for (final name in ['', ...backgrounds.keys])
-              ListTile(
-                  leading: CircleAvatar(
-                      backgroundColor:
-                          theme.chatBackground(Theme.of(c).colorScheme, name.isEmpty ? theme.background : name)),
-                  title: Text(tr(name.isEmpty ? 'Same as in settings' : name)),
-                  trailing: name == current ? const Icon(Icons.check) : null,
-                  onTap: () => Navigator.pop(c, name)),
-          ]));
-  if (pick != null) await store.setBackground(r.id, pick.isEmpty ? null : pick);
+      builder: (c) => AlertDialog(
+            title: Text(tr('Background of this chat')),
+            scrollable: true,
+            content: SizedBox(
+                width: 320,
+                child: ColorChoice(
+                    account: account,
+                    theme: theme,
+                    part: Part.background,
+                    value: current == null ? '' : theme.backgroundOf(current),
+                    none: tr('Same as in settings'),
+                    onPick: (name) => Navigator.pop(c, name))),
+            actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Cancel')))],
+          ));
+  if (pick == null) return;
+  theme.remember(pick);
+  await store.setBackground(r.id, pick.isEmpty ? null : pick);
 }
 
 /// Auswahl eines zweiten Chats derselben Person.

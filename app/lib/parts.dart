@@ -83,12 +83,15 @@ class Emblem extends StatelessWidget {
 
 /// Eine schwebende Leiste mit runden Enden.
 class Hovering extends StatelessWidget {
-  const Hovering({super.key, this.radius = 30, required this.child});
+  const Hovering({super.key, this.radius = 30, this.color, required this.child});
   final double radius;
+
+  /// Vom Nutzer gewählte Farbe.
+  final Color? color;
   final Widget child;
   @override
   Widget build(BuildContext context) => Material(
-      color: DesignParts.of(context).raised,
+      color: color ?? DesignParts.of(context).raised,
       elevation: 4,
       shadowColor: DesignParts.shadow,
       borderRadius: BorderRadius.circular(radius),
@@ -105,3 +108,60 @@ PopupMenuItem<Future<void> Function()> menuEntry(IconData icon, String label, Fu
                   Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   Flexible(child: Text(label)),
                 ])));
+
+/// Unterseite mit Titel, begrenzter Breite und Fortschrittsanzeige.
+class SubPage extends StatelessWidget {
+  const SubPage({super.key, required this.title, this.busy = false, required this.children});
+  final String title;
+  final bool busy;
+  final List<Widget> children;
+
+  /// Hinweise und [Free] stehen frei zwischen den Gruppen.
+  List<Widget> _grouped(BuildContext context) {
+    final out = <Widget>[];
+    var rows = <Widget>[];
+    for (final c in children) {
+      if (c is! Hint && c is! Free) {
+        rows.add(c);
+        continue;
+      }
+      out.addAll([...section(context, rows), c]);
+      rows = [];
+    }
+    return out..addAll(section(context, rows));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+            title: Text(title),
+            bottom: busy
+                ? const PreferredSize(preferredSize: Size.fromHeight(3), child: LinearProgressIndicator(minHeight: 3))
+                : null),
+        body: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: ListView(padding: const EdgeInsets.only(bottom: 32), children: _grouped(context)))),
+      );
+}
+
+/// Steht auf einer [SubPage] ohne Fläche zwischen den Gruppen.
+class Free extends StatelessWidget {
+  const Free({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => child;
+}
+
+class Hint extends StatelessWidget {
+  const Hint(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+        child: Text(text, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)));
+  }
+}

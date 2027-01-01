@@ -162,14 +162,14 @@ void main() {
     await t.tap(find.text('Appearance'));
     await t.pumpAndSettle();
     final handle = t.ensureSemantics();
-    expect(t.getSemantics(find.text('A11Chats')), isSemantics(isButton: true, isSelected: true));
+    expect(t.getSemantics(find.widgetWithText(ChoiceChip, 'Standard')), isSemantics(isButton: true, isSelected: true));
 
     await t.tap(find.text('Material 3 Expressive'));
     await t.pumpAndSettle();
     expect(theme.design, 'expressive');
     expect(prefs.getString('design'), 'expressive');
-    expect(t.getSemantics(find.text('Material 3 Expressive')), isSemantics(isButton: true, isSelected: true));
-    expect(t.getSemantics(find.text('A11Chats')), isSemantics(isButton: true, isSelected: false));
+    expect(t.getSemantics(find.widgetWithText(ChoiceChip, 'Material 3 Expressive')), isSemantics(isButton: true, isSelected: true));
+    expect(t.getSemantics(find.widgetWithText(ChoiceChip, 'Standard')), isSemantics(isButton: true, isSelected: false));
     handle.dispose();
 
     await t.pumpWidget(const SizedBox());

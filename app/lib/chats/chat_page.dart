@@ -30,6 +30,7 @@ import '../parts.dart';
 import '../planned_page.dart';
 import '../sheet.dart';
 import '../theme.dart';
+import 'wallpaper.dart';
 import 'avatar.dart';
 import 'avatar_preview.dart';
 import 'bubble.dart';
@@ -1304,6 +1305,8 @@ class _ChatPageState extends State<ChatPage> {
     final sub = typing ? tr('typing …') : [names, members].where((x) => x.isNotEmpty).join(', ');
     final canCall = _room.isDirectChat && _room.network != null;
     final calls = _room.network?.calls ?? false;
+    final top = DesignParts.of(context).topBar;
+    final onBar = top == null ? t : onColor(t, top);
     final bar = _marked.isNotEmpty ? _markBar() : AppBar(
           key: const ValueKey('chat'),
           automaticallyImplyLeading: !widget.embedded,
@@ -1319,7 +1322,7 @@ class _ChatPageState extends State<ChatPage> {
               Text(_title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: t.textTheme.titleMediumEmphasized ?? t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  style: onBar.textTheme.titleMediumEmphasized ?? onBar.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
               Unfold(
                   child: sub.isEmpty
                       ? null
@@ -1331,7 +1334,8 @@ class _ChatPageState extends State<ChatPage> {
                               sub,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: t.textTheme.bodySmall?.copyWith(color: typing ? s.primary : s.onSurfaceVariant)))),
+                              style: onBar.textTheme.bodySmall?.copyWith(
+                                  color: typing ? onBar.colorScheme.primary : onBar.colorScheme.onSurfaceVariant)))),
             ])),
           ])),
           actions: [
@@ -1368,7 +1372,10 @@ class _ChatPageState extends State<ChatPage> {
           ]);
     final chain = _chain, shaded = _shaded && chain != null;
     final floating = DesignParts.of(context).floating;
-    final background = widget.theme.chatBackground(s, store.backgrounds[widget.rooms.first.id]);
+    final chosen = widget.theme.backgroundOf(store.backgrounds[widget.rooms.first.id]);
+    final background = widget.theme.chatBackground(s, chosen), picture = wallpaperOf(store, chosen);
+    // Ohne Blasen steht der Text direkt auf dem Hintergrund und richtet sich nach ihm.
+    Widget readable(Widget child) => widget.theme.stream ? Theme(data: onColor(t, background), child: child) : child;
     final planned = ListenableBuilder(
         listenable: widget.account.planned,
         builder: (context, _) => Unfold(child: switch (widget.account.planned.of(widget.rooms)) {
@@ -1442,6 +1449,8 @@ class _ChatPageState extends State<ChatPage> {
       body: ChatBackdrop(
         color: background,
         pattern: widget.theme.pattern && !widget.theme.stream,
+        picture: picture == null ? null : Wallpaper(account: widget.account, id: picture),
+        busy: picture != null || ownColor(chosen) != null,
         child: floating
             ? Builder(builder: (context) {
                 final bars = MediaQuery.paddingOf(context), status = MediaQuery.viewPaddingOf(context).top;
@@ -1488,7 +1497,7 @@ class _ChatPageState extends State<ChatPage> {
                             if (widget.rooms.length > 1) _filters(s),
                             Expanded(
                                 child: Stack(children: [
-                              Positioned.fill(child: _messages()),
+                              Positioned.fill(child: readable(_messages())),
                               Positioned(right: 12, bottom: 12, child: toEnd),
                             ])),
                             planned,
@@ -1522,11 +1531,12 @@ class _ChatPageState extends State<ChatPage> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
             child: Hovering(
                 radius: 28,
+                color: DesignParts.of(context).topBar,
                 child: MediaQuery.removePadding(
                     context: context,
                     removeTop: true,
                     child: Theme(
-                        data: t.copyWith(appBarTheme: t.appBarTheme.copyWith(backgroundColor: t.colorScheme.surface)),
+                        data: t.copyWith(appBarTheme: t.appBarTheme.copyWith(backgroundColor: DesignParts.of(context).topBar ?? t.colorScheme.surface)),
                         child: bar)))));
   }
 
@@ -1559,10 +1569,10 @@ class _ChatPageState extends State<ChatPage> {
             ])));
   }
 
-  Widget _retryMore() => Column(mainAxisSize: MainAxisSize.min, children: [
+  Widget _retryMore() => _Grounded(Column(mainAxisSize: MainAxisSize.min, children: [
         Text(tr('Older messages couldn\'t be loaded.')),
         TextButton(onPressed: _more, child: Text(tr('Try again'))),
-      ]);
+      ]));
 
   /// [edge] ist, was schwebende Leisten oben und unten verdecken.
   Widget _messages([EdgeInsets edge = EdgeInsets.zero]) {
@@ -1581,7 +1591,7 @@ class _ChatPageState extends State<ChatPage> {
               ? const Busy()
               : _moreFailed
                   ? _retryMore()
-                  : Text(tr('No messages yet.')));
+                  : _Grounded(Text(tr('No messages yet.'))));
     }
     final many = widget.rooms.length > 1 && _only == null;
     final store = widget.account.store;
@@ -1642,7 +1652,7 @@ class _ChatPageState extends State<ChatPage> {
           timeline, day, banner, first, many, showNetwork, bookmarked, private, canReply, //
           e.room.isGroup, e.senderFromMemoryOrFallback.calcDisplayname(), _transcripts[e.eventId], _wording.contains(e.eventId),
           _translations[e.eventId], marked, choosing, hit, //
-          small.contains(e.room.id), last, title, widget.theme.design, widget.theme.radius, widget.theme.bubble, widget.theme.accent, language,
+          small.contains(e.room.id), last, title, widget.theme.design, widget.theme.radius, ...widget.theme.colors, language,
         ];
         // Ein Zitat hängt auch an der zitierten Nachricht, die Fundstelle an den Farben der Liste.
         final keep = !found && e.inReplyToEventId() == null;
@@ -1919,6 +1929,19 @@ class _PlannedLine extends StatelessWidget {
 }
 
 /// Steht zwischen der letzten gelesenen und der ersten ungelesenen Nachricht.
+/// Text, der frei auf dem Hintergrund steht. Über einem Bild oder einer eigenen Farbe bekommt er eine Fläche.
+class _Grounded extends StatelessWidget {
+  const _Grounded(this.child);
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => !ChatBackdrop.busyOf(context) || DesignParts.of(context).stream
+      ? child
+      : DecoratedBox(
+          decoration:
+              BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(12)),
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), child: child));
+}
+
 class _UnreadMark extends StatelessWidget {
   const _UnreadMark(this.count, {required this.more});
   final int count;

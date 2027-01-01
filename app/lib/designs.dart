@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 /// Die Farben des Logos, siehe scripts/logo.py.
@@ -19,7 +21,7 @@ const designs = <String, Design>{
 abstract class Design {
   const Design(this.name);
 
-  /// Eigenname, wird nicht übersetzt.
+  /// Wird nicht übersetzt.
   final String name;
 
   ThemeData build(Color accent, Brightness brightness, {bool black = false});
@@ -40,7 +42,8 @@ abstract class Design {
 /// Was ein Theme an eigenen Bausteinen ändert, siehe parts.dart. Ohne Angabe
 /// gilt das Aussehen des Standard-Themes.
 class DesignParts extends ThemeExtension<DesignParts> {
-  const DesignParts({this.raised, this.stream = false, this.floating = false});
+  const DesignParts(
+      {this.raised, this.stream = false, this.floating = false, this.field, this.send, this.topBar, this.navigation});
 
   /// Farbe von Flächen, die auf der Seite liegen. Gesetzt heißt auch: Listen
   /// stehen in abgerundeten Gruppen.
@@ -53,22 +56,34 @@ class DesignParts extends ThemeExtension<DesignParts> {
   /// Kopfzeile, Eingabefeld und Navigation schweben, der Inhalt scrollt dahinter durch.
   final bool floating;
 
+  /// Vom Nutzer gewählte Farben einzelner Bereiche. Ohne Angabe gelten die des Themes.
+  final Color? field, send, topBar, navigation;
+
   /// Die Formen und Federn von Material 3 Expressive.
   bool get expressive => raised != null && !floating;
 
   /// Schatten von allem, was schwebt.
   static const shadow = Color(0x55000000);
 
-  static DesignParts of(BuildContext context) => Theme.of(context).extension<DesignParts>() ?? const DesignParts();
+  static DesignParts of(BuildContext context) => ofTheme(Theme.of(context));
+  static DesignParts ofTheme(ThemeData t) => t.extension<DesignParts>() ?? const DesignParts();
 
   @override
-  DesignParts copyWith({Color? raised, bool? stream, bool? floating}) => DesignParts(
-      raised: raised ?? this.raised, stream: stream ?? this.stream, floating: floating ?? this.floating);
+  DesignParts copyWith(
+          {Color? raised, bool? stream, bool? floating, Color? field, Color? send, Color? topBar, Color? navigation}) =>
+      DesignParts(
+          raised: raised ?? this.raised,
+          stream: stream ?? this.stream,
+          floating: floating ?? this.floating,
+          field: field ?? this.field,
+          send: send ?? this.send,
+          topBar: topBar ?? this.topBar,
+          navigation: navigation ?? this.navigation);
 
   @override
   DesignParts lerp(DesignParts? other, double t) {
     final near = t < 0.5 ? this : other ?? this;
-    return DesignParts(raised: Color.lerp(raised, other?.raised, t), stream: near.stream, floating: near.floating);
+    return near.copyWith(raised: Color.lerp(raised, other?.raised, t));
   }
 }
 
@@ -121,6 +136,18 @@ Color _tone(ColorScheme s, Color accent, {required (double, double) light, requi
   return h.withSaturation(h.saturation.clamp(0, most)).withLightness(lightness).toColor();
 }
 
+/// Wie gut sich zwei Farben unterscheiden, von 1 bis 21.
+double contrast(Color a, Color b) {
+  final x = a.computeLuminance(), y = b.computeLuminance();
+  return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+}
+
+/// Schwarz oder Weiß, je nachdem, was auf [ground] besser zu lesen ist.
+Color inkOn(Color ground) => contrast(Colors.white, ground) >= contrast(Colors.black, ground) ? Colors.white : Colors.black;
+
+/// Farbe eines Symbols auf [ground]. Symbolen reicht weniger Kontrast als Text, Weiß wirkt dort ruhiger.
+Color iconOn(Color ground) => contrast(Colors.white, ground) >= 3 ? Colors.white : Colors.black;
+
 /// Eine Stufe dunkler als [surface], im Dunkeln heller.
 Color _step(Brightness brightness, Color surface, double a) => Color.alphaBlend(
     (brightness == Brightness.dark ? Colors.white : Colors.black).withValues(alpha: a), surface);
@@ -131,7 +158,8 @@ ColorScheme _calm(Color accent, Brightness brightness, Color surface) {
   final base = _scheme(accent, brightness, DynamicSchemeVariant.tonalSpot);
   Color step(double a) => _step(brightness, surface, a);
   return base.copyWith(
-    primary: dark ? base.primary : accent,
+    // Eine sehr helle eigene Farbe wäre auf Weiß nicht zu lesen, dann gilt ihr dunklerer Ton.
+    primary: dark || contrast(accent, surface) < 4 ? base.primary : accent,
     surface: surface,
     surfaceContainerLowest: surface,
     surfaceContainerLow: step(0.03),
@@ -146,7 +174,7 @@ ColorScheme _calm(Color accent, Brightness brightness, Color surface) {
 
 /// Das Standard-Theme: ruhige, neutrale Flächen und kräftiger Akzent.
 class Classic extends Design {
-  const Classic() : super('A11Chats');
+  const Classic() : super('Standard');
 
   @override
   double radius(BubbleShape shape) =>

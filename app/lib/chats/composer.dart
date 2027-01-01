@@ -28,6 +28,7 @@ import '../motion.dart';
 import '../parts.dart';
 import '../sheet.dart';
 import '../snippets_page.dart';
+import '../theme.dart' show iconOn, onColor;
 import 'avatar.dart';
 import 'camera_page.dart';
 import 'dialogs.dart';
@@ -661,7 +662,9 @@ class _ComposerState extends State<Composer> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
+    // Auf einer selbst gewählten Farbe muss auch zu lesen sein, was im Feld steht.
+    final parts = DesignParts.of(context), ground = parts.field;
+    final t = ground == null ? Theme.of(context) : onColor(Theme.of(context), ground);
     final s = t.colorScheme;
     if (!_room.canSendDefaultMessages) {
       return SafeArea(
@@ -670,7 +673,6 @@ class _ComposerState extends State<Composer> with WidgetsBindingObserver {
     }
     final quote = widget.edit ?? widget.reply;
     final size = Motion.of(context, Motion.calm, ms: 160);
-    final parts = DesignParts.of(context);
     final hasText = widget.input.text.trim().isNotEmpty;
     final recording = _recorder != null;
     final plan = hasText && !recording && widget.edit == null ? _plan : null;
@@ -690,11 +692,11 @@ class _ComposerState extends State<Composer> with WidgetsBindingObserver {
                       padding: EdgeInsets.fromLTRB(12, 0, 12, 6), child: LinearProgressIndicator(minHeight: 3))
                   : null),
           Unfold(
-              child: switch (_suggestions) { final open? => _suggestionList(open.start, open.items, s), null => null }),
+              child: switch (_suggestions) { final open? => Theme(data: t, child: _suggestionList(open.start, open.items, s)), null => null }),
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(
-                child: Material(
-                    color: s.surface,
+                child: Theme(data: t, child: Material(
+                    color: parts.field ?? s.surface,
                     elevation: parts.floating ? 4 : 0,
                     shadowColor: DesignParts.shadow,
                     shape: RoundedRectangleBorder(
@@ -805,7 +807,7 @@ class _ComposerState extends State<Composer> with WidgetsBindingObserver {
                                     ]),
                                   ]);
                                 })),
-                    ]))),
+                    ])))),
             const SizedBox(width: 6),
             SizedBox.square(
                 dimension: 52,
@@ -813,6 +815,10 @@ class _ComposerState extends State<Composer> with WidgetsBindingObserver {
                     onSecondaryTap: plan,
                     // Immer derselbe Knopf, nur sein Symbol dreht sich ins nächste.
                     child: IconButton.filled(
+                        style: switch (parts.send) {
+                          final c? => IconButton.styleFrom(backgroundColor: c, foregroundColor: iconOn(c)),
+                          null => null,
+                        },
                         tooltip: speak
                             ? tr('Record a voice message')
                             : plan == null

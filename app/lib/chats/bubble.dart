@@ -169,12 +169,15 @@ class MessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
+    final outer = Theme.of(context), page = outer.colorScheme;
+    final stream = DesignParts.of(context).stream, floating = DesignParts.of(context).floating;
+    final bg = stream ? Colors.transparent : _own ? theme.ownBubble(page) : theme.otherBubble(page);
+    // In der Blase gelten Farben, die auf ihr zu lesen sind. Daneben gelten die der Seite.
+    final t = stream ? outer : onColor(outer, bg);
     final s = t.colorScheme;
     final dark = s.brightness == Brightness.dark;
-    final stream = DesignParts.of(context).stream, floating = DesignParts.of(context).floating;
-    final bg = stream ? Colors.transparent : _own ? theme.ownBubble(s) : theme.otherBubble(s);
     final fg = s.onSurface;
+    final loose = !stream && (!identical(t, outer) || ChatBackdrop.busyOf(context));
     final display = event.getDisplayEvent(timeline);
     final edited = event.hasAggregatedEvents(timeline, RelationshipTypes.edit) && lostMedia(display) == null;
     final reactions = <String, ({int count, bool mine, Event on})>{};
@@ -290,8 +293,8 @@ class MessageBubble extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(12, first ? (stream ? 12 : 8) : 2, 12, 0),
           child: _whole((stream ? held : (Widget w) => w)(_beside(context, info, Column(crossAxisAlignment: _own && !stream ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
             (stream ? (Widget w) => w : held)(
-              visual
-                  ? _visual(t, bg, fg, end, name: name, quote: quoted)
+              Theme(data: t, child: visual
+                  ? _visual(t, bg, fg, end, name: name, quote: quoted, loose: loose)
                   : stream
                       ? SizedBox(width: double.infinity, child: body)
                       : Container(
@@ -304,7 +307,7 @@ class MessageBubble extends StatelessWidget {
                         topRight: _own ? top : big,
                         bottomLeft: _own ? big : bottom,
                         bottomRight: _own ? bottom : big),
-                    boxShadow: sticker || dark || theme.joined
+                    boxShadow: sticker || page.brightness == Brightness.dark || theme.joined
                         ? null
                         : floating
                             ? const [BoxShadow(color: Color(0x14000000), offset: Offset(0, 2), blurRadius: 8)]
@@ -316,7 +319,7 @@ class MessageBubble extends StatelessWidget {
                   !text || quote || post != null,
                   body,
                 ),
-              ),
+              )),
             ),
             Unfold(
                 pop: true,
@@ -339,10 +342,10 @@ class MessageBubble extends StatelessWidget {
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                         decoration: BoxDecoration(
                                             color: value.mine
-                                                ? s.secondaryContainer
+                                                ? page.secondaryContainer
                                                 : stream
-                                                    ? s.surfaceContainerHighest
-                                                    : s.surface,
+                                                    ? page.surfaceContainerHighest
+                                                    : page.surface,
                                             borderRadius: BorderRadius.circular(10)),
                                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                                           key.startsWith('mxc://') ? _customEmoji(Uri.parse(key)) : Flexible(child: Text(key)),
@@ -522,7 +525,14 @@ class MessageBubble extends StatelessWidget {
 
   /// Fotos und Videos sind selbst die Blase, ohne Rand. Ein Zitat hängt oben
   /// daran, der mitgeschickte Text unten. Ohne Text steht die Uhrzeit darunter.
-  Widget _visual(ThemeData t, Color bg, Color fg, Widget? info, {Widget? name, Widget? quote}) {
+  Widget _visual(ThemeData t, Color bg, Color fg, Widget? info, {Widget? name, Widget? quote, bool loose = false}) {
+    // Name und Uhrzeit stehen ohne Text neben dem Bild. Ist der Hintergrund dort unruhig, bekommen sie die Farbe der Blase.
+    Widget grounded(Widget w) => !loose
+        ? w
+        : Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+            child: w);
     final shown = [for (final e in _all) e.getDisplayEvent(timeline)];
     final (caption, link, post) = shown
             .map((e) => (captionOf(e), LinkPreview.of(e), SharedPost.of(e)))
@@ -558,12 +568,12 @@ class MessageBubble extends StatelessWidget {
             decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.vertical(top: round)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [?name, quote]));
     return Column(crossAxisAlignment: _own && !theme.stream ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
-      if (above == null) ?name,
+      if (above == null && name != null) Padding(padding: EdgeInsets.only(bottom: loose ? 2 : 0), child: grounded(name)),
       if (stack.isEmpty)
         MediaFrame(event: shown.first, radius: theme.radius, onOpen: onOpen, above: above, below: below)
       else
         MediaStack(events: shown, radius: theme.radius, onOpen: onOpen, below: below),
-      if (below == null && info != null) Padding(padding: const EdgeInsets.only(top: 3), child: info),
+      if (below == null && info != null) Padding(padding: const EdgeInsets.only(top: 3), child: grounded(info)),
     ]);
   }
 

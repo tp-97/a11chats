@@ -56,9 +56,9 @@ WhatsApp, Signal, Telegram, Google Messages (SMS/RCS), Messenger, Instagram, Lin
 ## Themes
 
 <table>
-  <tr><th width="50%">A11Chats</th><th width="50%">Material 3 Expressive</th></tr>
+  <tr><th width="50%">Standard</th><th width="50%">Material 3 Expressive</th></tr>
   <tr>
-    <td><img src="docs/images/theme-classic.webp" width="400" alt="Das Theme A11Chats mit grüner Akzentfarbe: helle Chatliste auf Weiß und dunkler Chat mit grünen Sprechblasen"></td>
+    <td><img src="docs/images/theme-classic.webp" width="400" alt="Das Theme Standard mit grüner Akzentfarbe: helle Chatliste auf Weiß und dunkler Chat mit grünen Sprechblasen"></td>
     <td><img src="docs/images/theme-expressive.webp" width="400" alt="Das Theme Material 3 Expressive in Pflaume: helle Chatliste in abgerundeten Gruppen auf getönter Seite und dunkler Chat mit sehr runden Sprechblasen"></td>
   </tr>
   <tr><td align="center" valign="top">Ruhige, neutrale Flächen und ein kräftiger Akzent.<br>Der Standard, hier in Grün</td><td align="center" valign="top">Getönte Flächen, kräftige Farben und große, runde Formen.<br>Hier in Pflaume</td></tr>
@@ -70,7 +70,7 @@ WhatsApp, Signal, Telegram, Google Messages (SMS/RCS), Messenger, Instagram, Lin
   <tr><td align="center" valign="top">Keine Sprechblasen, nur Text, eckige Bilder und feine Linien.<br>Zeigt am meisten auf einmal, hier in Aprikose</td><td align="center" valign="top">Kopfzeile, Eingabefeld und Navigation schweben über dem Inhalt.<br>Jeder Chat ist eine Karte, hier in Lagune</td></tr>
 </table>
 
-Jedes Theme gibt es in Hell, Dunkel und Schwarz. Akzentfarbe, Farbe und Form der Sprechblasen (außer in Stream, dort gibt es keine), Chat-Hintergrund und Textgröße wählst du selbst, die Auswahl gilt auf allen deinen Geräten. Am Handy kann ein Menü oben rechts die Leiste unten ersetzen.
+Jedes Theme gibt es in Hell, Dunkel und Schwarz. Akzentfarbe, die Farben von Sprechblasen, Textfeld, Senden-Knopf und Leisten, die Form der Sprechblasen (in Stream gibt es keine), den Chat-Hintergrund und die Textgröße wählst du selbst. Du nimmst eine Standardfarbe, mischst eine eigene oder legst ein eigenes Bild in den Hintergrund. Es liegt verschlüsselt auf deinem Server. Die Auswahl gilt auf allen deinen Geräten. Am Handy kann ein Menü oben rechts die Leiste unten ersetzen.
 
 Lust auf ein anderes Aussehen? Ein Theme ist eine einzelne Klasse, und [neue sind willkommen](CONTRIBUTING.md#adding-a-theme).
 

@@ -294,7 +294,7 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
   }
 
   /// Steht während einer Auswahl an der Stelle der Suche.
-  Widget _markBar() {
+  Widget _markBar(BuildContext context) {
     final chosen = _chosen();
     final unread = chosen.any(_unread.has), open = chosen.any((r) => !r.archived), loud = chosen.any((r) => !r.muted);
     Widget button(IconData i, String label, VoidCallback f) => IconButton(tooltip: label, icon: Icon(i), onPressed: f);
@@ -503,7 +503,8 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
             separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (_, i) => Center(child: row[i])));
     final scrolls = !searching && shown.isNotEmpty;
-    final parts = DesignParts.of(context);
+    final parts = DesignParts.of(context), top = parts.topBar;
+    final onTop = top == null ? t : onColor(t, top);
     final field = BorderRadius.circular(parts.stream ? 6 : 26);
     return Scaffold(
       floatingActionButton: Padding(
@@ -515,8 +516,8 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
       // Der Startfokus liegt auf der Seite. Sonst bekäme ihn das Suchfeld, und im Browser
       // würde ein Tipp darauf mit Bedienhilfen nichts mehr bewirken.
       body: Focus(autofocus: true, child: SafeArea(bottom: false, child: Column(children: [
-        Swap(
-            child: _marked.isNotEmpty ? _markBar() : Padding(
+        _colored(top, onTop, Swap(
+            child: _marked.isNotEmpty ? Builder(builder: _markBar) : Padding(
                 padding: EdgeInsets.fromLTRB(16, 10, widget.menu == null ? 16 : 0, 8),
                 child: Row(spacing: 4, children: [Expanded(child: _hovering(TextField(
                     controller: _search,
@@ -536,8 +537,10 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
                                     tooltip: tr('Clear search'),
                                     icon: const Icon(Icons.close),
                                     onPressed: () => setState(_search.clear))),
-                        fillColor: parts.raised ?? t.colorScheme.surfaceContainerHigh,
-                        border: OutlineInputBorder(borderRadius: field, borderSide: BorderSide.none))))), ?widget.menu]))),
+                        fillColor: top == null
+                            ? parts.raised ?? t.colorScheme.surfaceContainerHigh
+                            : onTop.colorScheme.surfaceContainerHighest,
+                        border: OutlineInputBorder(borderRadius: field, borderSide: BorderSide.none))))), ?widget.menu])))),
         const UpdateLine(),
         ReloadLine(sending: () => widget.account.outbox.busy),
         _ImportLine(widget.account.imports, onTap: widget.onOpenNetworks),
@@ -583,6 +586,23 @@ class _ChatsPageState extends State<ChatsPage> with WidgetsBindingObserver {
       ]))),
     );
   }
+
+  /// Färbt die Zeile mit der Suche bis unter die Uhr des Geräts.
+  Widget _colored(Color? color, ThemeData on, Widget head) => color == null
+      ? head
+      : AnnotatedRegion<SystemUiOverlayStyle>(
+          value: ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned(
+                left: 0,
+                right: 0,
+                top: -MediaQuery.paddingOf(context).top,
+                bottom: 0,
+                child: ColoredBox(color: color)),
+            Theme(data: on, child: head),
+          ]));
 
   Widget _hovering(Widget field) => DesignParts.of(context).floating ? Hovering(radius: 26, child: field) : field;
 
