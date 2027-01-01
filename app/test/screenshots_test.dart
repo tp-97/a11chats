@@ -139,7 +139,7 @@ void main() {
   testWidgets('Netzwerke', (t) => shoot(t, 'networks', tab: 1), skip: skip);
   testWidgets('Posteingang dunkel', (t) => shoot(t, 'inbox-dark', look: Look.dark), skip: skip);
   // Je Theme dieselben zwei Ansichten in einer anderen Akzentfarbe. Neue Themes kommen von selbst dazu.
-  const colors = ['Green', 'Plum', 'Apricot', 'Lagoon', 'Mustard', 'Ink'];
+  const colors = ['Green', 'Purple', 'Orange', 'Red'];
   for (final (i, id) in designs.keys.indexed) {
     final accent = colors[i % colors.length];
     testWidgets('Theme $id, Chatliste', (t) => shoot(t, 'theme-$id-list', design: id, accent: accent), skip: skip);

@@ -59,15 +59,15 @@ WhatsApp, Signal, Telegram, Google Messages (SMS/RCS), Messenger, Instagram, Lin
   <tr><th width="50%">Standard</th><th width="50%">Material 3 Expressive</th></tr>
   <tr>
     <td><img src="docs/images/theme-classic.webp" width="400" alt="The Standard theme with a green accent color: a light chat list on white and a dark chat with green bubbles"></td>
-    <td><img src="docs/images/theme-expressive.webp" width="400" alt="The Material 3 Expressive theme in plum: a light chat list in rounded groups on a tinted page and a dark chat with very round bubbles"></td>
+    <td><img src="docs/images/theme-expressive.webp" width="400" alt="The Material 3 Expressive theme in purple: a light chat list in rounded groups on a tinted page and a dark chat with very round bubbles"></td>
   </tr>
-  <tr><td align="center" valign="top">Calm, neutral surfaces with a strong accent color.<br>The default, shown here in green</td><td align="center" valign="top">Tinted surfaces, vivid colors and large, round shapes.<br>Shown here in plum</td></tr>
+  <tr><td align="center" valign="top">Calm, neutral surfaces with a strong accent color.<br>The default, shown here in green</td><td align="center" valign="top">Tinted surfaces, vivid colors and large, round shapes.<br>Shown here in purple</td></tr>
   <tr><th>Stream</th><th>Float</th></tr>
   <tr>
-    <td><img src="docs/images/theme-stream.webp" width="400" alt="The Stream theme in apricot: a compact chat list with square pictures and thin lines, and a dark chat without bubbles, with picture and name on the left"></td>
-    <td><img src="docs/images/theme-float.webp" width="400" alt="The Float theme in lagoon: a chat list of white cards above a floating navigation bar, and a dark chat between a floating header and input field"></td>
+    <td><img src="docs/images/theme-stream.webp" width="400" alt="The Stream theme in orange: a compact chat list with square pictures and thin lines, and a dark chat without bubbles, with picture and name on the left"></td>
+    <td><img src="docs/images/theme-float.webp" width="400" alt="The Float theme in red: a chat list of white cards above a floating navigation bar, and a dark chat between a floating header and input field"></td>
   </tr>
-  <tr><td align="center" valign="top">No bubbles, just text, square pictures and thin lines.<br>Shows the most at once, here in apricot</td><td align="center" valign="top">Header, input field and navigation float above the content.<br>Every chat is a card, here in lagoon</td></tr>
+  <tr><td align="center" valign="top">No bubbles, just text, square pictures and thin lines.<br>Shows the most at once, here in orange</td><td align="center" valign="top">Header, input field and navigation float above the content.<br>Every chat is a card, here in red</td></tr>
 </table>
 
 Each theme comes in light, dark and black. You choose the accent color, the colors of bubbles, text field, send button and bars, the bubble shape (Stream has no bubbles), the chat background and the text size. Pick a standard color or mix your own, or use one of your pictures as the background. It is stored encrypted on your server. Your choice applies on all your devices. On a phone, a menu at the top right can replace the bar at the bottom.
